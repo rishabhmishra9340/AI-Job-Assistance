@@ -4,12 +4,12 @@ import { Button, confirmAction } from '../components/ui.jsx';
 import { leaveDemo, signOut } from '../services/api.js';
 
 const NAV = [
-  ['/', 'Home', 'home'],
-  ['/find', 'Jobs', 'search'],
-  ['/queue', 'Apply list', 'send'],
-  ['/applications', 'Applications', 'list'],
-  ['/profile', 'My profile', 'user'],
-  ['/settings', 'Settings', 'gear'],
+  ['/', 'Home', 'home', 'What to do next'],
+  ['/find', 'Jobs', 'search', 'Find jobs that fit you'],
+  ['/queue', 'Apply list', 'send', 'Send several in one go'],
+  ['/applications', 'Applications', 'list', 'Track saved and sent'],
+  ['/profile', 'My profile', 'user', 'Your resume and skills'],
+  ['/settings', 'Settings', 'gear', 'What job you want'],
 ];
 const isActive = (href, path) => {
   if (href === '/') return path === '/';
@@ -83,12 +83,13 @@ export default function AppLayout({ path, children, demo, onLeft }) {
           <div className="sticky top-0 px-4 py-6">
             <div className="px-3"><Brand /></div>
             <nav aria-label="Main" className="mt-7 space-y-1">
-              {NAV.map(([href, label, icon]) => {
+              {NAV.map(([href, label, icon, about]) => {
                 const active = isActive(href, path);
                 return (
-                  <a key={href} href={`#${href}`} aria-current={active ? 'page' : undefined}
-                    className={`flex min-h-11 items-center gap-3 rounded-lg px-3 font-semibold ${active ? 'bg-pine text-white' : 'text-soft hover:bg-ink/5 hover:text-ink'}`}>
-                    <Icon name={icon} size={19} />{label}
+                  <a key={href} href={`#${href}`} aria-current={active ? 'page' : undefined} aria-describedby={`about-${icon}`}
+                    className={`flex min-h-13 items-center gap-3 rounded-lg px-3 py-1.5 font-semibold ${active ? 'bg-pine text-white' : 'text-soft hover:bg-ink/5 hover:text-ink'}`}>
+                    <Icon name={icon} size={19} />
+                    <span className="min-w-0 leading-tight">{label}<span id={`about-${icon}`} aria-hidden="true" className={`mt-0.5 block text-[13px] font-normal ${active ? 'text-white/85' : 'text-soft'}`}>{about}</span></span>
                   </a>
                 );
               })}

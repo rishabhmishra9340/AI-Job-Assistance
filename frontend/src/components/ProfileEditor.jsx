@@ -1,6 +1,6 @@
 import { saveProfile } from '../services/api.js';
 import { useDraft } from '../hooks/useDraft.js';
-import { input, Field, Section, ListField, numberOrNull } from './form.jsx';
+import { input, Field, Section, TagsField, LinesField, numberOrNull } from './form.jsx';
 import { Button } from './ui.jsx';
 import Icon from './Icon.jsx';
 import SaveBar from './SaveBar.jsx';
@@ -74,9 +74,9 @@ export default function ProfileEditor({ profile, onSaved }) {
       </Section>
       <Section title="Skills" intro="These count for almost half of every score.">
         <div className="space-y-4">
-          <ListField label="Technical skills" rows={2} value={draft.technicalSkills} onChange={(v) => set({ technicalSkills: v })} />
-          <ListField label="Frameworks" rows={2} value={draft.frameworks} onChange={(v) => set({ frameworks: v })} />
-          <ListField label="What you usually do at work" lines rows={6} value={draft.keyResponsibilities} onChange={(v) => set({ keyResponsibilities: v })} />
+          <TagsField label="Technical skills" hint="Type a skill and press Enter." value={draft.technicalSkills} onChange={(v) => set({ technicalSkills: v })} />
+          <TagsField label="Frameworks" value={draft.frameworks} onChange={(v) => set({ frameworks: v })} />
+          <LinesField label="What you usually do at work" rows={6} value={draft.keyResponsibilities} onChange={(v) => set({ keyResponsibilities: v })} />
         </div>
       </Section>
       <Entries title="Work experience" kind="companies" one="job" items={draft.companies ?? []} onChange={(companies) => set({ companies })}
@@ -88,7 +88,7 @@ export default function ProfileEditor({ profile, onSaved }) {
       </Entries>
       <Entries title="Projects" kind="projects" one="project" items={draft.projects ?? []} onChange={(projects) => set({ projects })}
         heading={(p) => [p.name, (p.technologies ?? []).join(', ')]}>
-        {(p, update) => <>{part(p, update)('Name', 'name')}<ListField label="Made with" value={p.technologies} onChange={(v) => update({ technologies: v })} />{long(p, update)('What it is', 'description', 3)}</>}
+        {(p, update) => <>{part(p, update)('Name', 'name')}<TagsField label="Made with" value={p.technologies} onChange={(v) => update({ technologies: v })} />{long(p, update)('What it is', 'description', 3)}</>}
       </Entries>
       <Entries title="Education" kind="education" one="school" items={draft.education ?? []} onChange={(education) => set({ education })}
         heading={(e) => [e.degree || e.institution, [e.degree && e.institution, e.year].filter(Boolean).join(', ')]}>

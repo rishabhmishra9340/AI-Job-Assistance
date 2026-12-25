@@ -33,6 +33,11 @@ function About({ status, onStatus }) {
 
 const TABS = [['', 'Job preferences'], ['writing', 'Letter and answers'], ['about', 'About']];
 
+const INTRO = {
+  '': 'Tell the app what job you want and where. Save, then go to Jobs and press "Find new jobs".',
+  writing: 'Write your letter and usual answers once. Every new application starts from them.',
+};
+
 export default function SettingsPage({ profile, onProfile }) {
   const { parts } = useHashRoute();
   const tab = parts[1] ?? '';
@@ -41,7 +46,7 @@ export default function SettingsPage({ profile, onProfile }) {
   useEffect(() => { getServerStatus().then(setStatus).catch((e) => setError(e.message)); }, []);
   return (
     <>
-      <PageHeader title="Settings" />
+      <PageHeader title="Settings">{INTRO[tab]}</PageHeader>
       <nav aria-label="Settings" className="-mx-4 mb-6 flex overflow-x-auto border-b border-line px-4 lg:mx-0 lg:px-0">
         {TABS.map(([key, label]) => (
           <a key={key} href={`#/settings${key && `/${key}`}`} aria-current={tab === key ? 'page' : undefined}

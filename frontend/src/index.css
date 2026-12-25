@@ -34,8 +34,16 @@
 @layer base {
   body { @apply bg-page text-ink antialiased; }
   h1, h2, h3 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   button, summary, label[for], select { cursor: pointer; }
   button:disabled { cursor: not-allowed; }
+  /* The browser's own arrow sticks to the edge; this one has room around it. */
+  select {
+    appearance: none; text-overflow: ellipsis;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2352635b' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 0.75rem center / 1.1rem;
+  }
+  /* Text boxes grow with what is in them, so no line is ever cut in half. */
+  textarea { field-sizing: content; resize: vertical; }
   :focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; border-radius: 6px; }
   summary::-webkit-details-marker { display: none; }
   summary { list-style: none; }

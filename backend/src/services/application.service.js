@@ -113,6 +113,9 @@ const fuzzyEq = (a, b) => {
  * Ground truth the model may draw on: the profile and the resume text. `context` (the job's title and
  * company) only stops their own numbers, like "Web3" or "3M", being flagged.
  */
+/** A bare number ("15") means days. */
+const noticeOf = ({ noticePeriod: n }) => (/^\d+$/.test(n?.trim() ?? '') ? `${n.trim()} days` : n);
+
 function sourceFacts(profile, context = '') {
   const skills = [
     ...(profile.technicalSkills ?? []),
@@ -128,7 +131,7 @@ function sourceFacts(profile, context = '') {
     education: profile.education,
     responsibilities: profile.keyResponsibilities,
     salary: p.expectedSalary,
-    notice: p.noticePeriod,
+    notice: noticeOf(p),
   };
   const text = [profile.resume?.text ?? '', JSON.stringify(facts), profile.workAuthorization ?? '', profile.location ?? '', context].join('\n').toLowerCase();
   return { skills, text };
@@ -228,7 +231,7 @@ function factAnswers(profile, job) {
   };
   return [
     fact('How many years of professional experience do you have?', profile.totalExperienceYears ? `${profile.totalExperienceYears} years` : '', 'Profile: total experience'),
-    fact('What is your notice period / earliest start date?', p.noticePeriod, 'Search settings: notice period'),
+    fact('What is your notice period / earliest start date?', noticeOf(p), 'Search settings: notice period'),
     fact('What are your salary expectations?', p.expectedSalary ? `${p.expectedSalary.toLocaleString()} ${p.currency || ''} per year`.trim() : '', 'Search settings: expected salary'),
     fact('Are you authorized to work in this location? Do you need visa sponsorship?', profile.workAuthorization, 'Profile: work authorization'),
     fact('Where are you located, and are you open to relocation?', where, 'Profile location and search settings'),

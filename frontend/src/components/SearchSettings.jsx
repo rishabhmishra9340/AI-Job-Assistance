@@ -1,8 +1,9 @@
+import { useState } from 'react';
 import { savePreferences, getSearchSuggestions } from '../services/api.js';
 import { useDraft } from '../hooks/useDraft.js';
 import { useAction } from '../hooks/useAction.js';
 import { useAppInfo } from '../hooks/useAppInfo.js';
-import { input, Field, ListField, Section, Check, numberOrNull } from './form.jsx';
+import { input, inputBase, Field, TagsField, Choices, Section, Check, numberOrNull } from './form.jsx';
 import { Button, ErrorNote, Notice } from './ui.jsx';
 import Icon from './Icon.jsx';
 import SaveBar from './SaveBar.jsx';
@@ -11,9 +12,37 @@ const formValues = (preferences) => ({
   remote: 'any',
   currency: 'USD',
   ...preferences,
+  // Older versions stored just a number.
+  noticePeriod: /^\d+$/.test(preferences?.noticePeriod ?? '') ? `${preferences.noticePeriod} days` : preferences?.noticePeriod ?? '',
   sources: { remotive: true, arbeitnow: false, adzuna: false, adzunaCountry: 'in', starterCompanies: false, ...preferences?.sources },
 });
 const COUNTRIES = { at: 'Austria', au: 'Australia', be: 'Belgium', br: 'Brazil', ca: 'Canada', ch: 'Switzerland', de: 'Germany', es: 'Spain', fr: 'France', gb: 'United Kingdom', in: 'India', it: 'Italy', mx: 'Mexico', nl: 'Netherlands', nz: 'New Zealand', pl: 'Poland', sg: 'Singapore', us: 'United States', za: 'South Africa' };
+
+const CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'AUD', 'CAD'];
+const JOB_TYPES = [['full-time', 'Full-time'], ['part-time', 'Part-time'], ['contract', 'Contract'], ['internship', 'Internship']];
+const NOTICE = ['Immediately', '15 days', '30 days', '60 days', '90 days'];
+
+/** A long number is easy to get wrong by a zero, so it is also said in words. */
+function payInWords(n, currency) {
+  if (!n) return 'Leave empty if you do not want to say.';
+  const short = (v) => Number(v.toFixed(2));
+  if (currency === 'INR' && n >= 1e5) return `That is ${n >= 1e7 ? `${short(n / 1e7)} crore` : `${short(n / 1e5)} lakh`} rupees a year.`;
+  return `That is ${n.toLocaleString()} ${currency ?? ''} a year.`;
+}
+
+function NoticePeriod({ value, onChange }) {
+  const [other, setOther] = useState(Boolean(value) && !NOTICE.includes(value));
+  return (
+    <div className="space-y-3">
+      <Field label="Notice period" hint="How soon you can start. Used as your answer when a form asks.">
+        <select className={input} value={other ? 'other' : value} onChange={(e) => { const o = e.target.value === 'other'; setOther(o); if (!o) onChange(e.target.value); }}>
+          <option value="">Not chosen</option>{NOTICE.map((n) => <option key={n}>{n}</option>)}<option value="other">Something else</option>
+        </select>
+      </Field>
+      {other && <Field label="Your notice period"><input className={input} value={value} placeholder="For example: 45 days, can be shorter" onChange={(e) => onChange(e.target.value)} /></Field>}
+    </div>
+  );
+}
 
 export default function SearchSettings({ profile, onSaved, adzunaReady }) {
   const { demo } = useAppInfo();
@@ -36,33 +65,44 @@ export default function SearchSettings({ profile, onSaved, adzunaReady }) {
     }));
     return true;
   });
-  const number = (label, key, props) => <Field label={label}><input type="number" min="0" className={input} value={p[key] ?? ''} onChange={(e) => set({ [key]: numberOrNull(e.target.value) })} {...props} /></Field>;
-  const boards = (label, key, site) => <ListField label={label} value={s[key]} onChange={(v) => setSource({ [key]: v })} hint={`The name after ${site}/`} />;
+  const types = (p.jobTypes ?? []).map((v) => v.toLowerCase());
+  const years = (label, key) => <input type="number" min="0" max="60" aria-label={label} className={`${inputBase} w-20 text-center`} value={p[key] ?? ''} onChange={(e) => set({ [key]: numberOrNull(e.target.value) })} />;
+  const boards = (label, key, site) => <TagsField label={label} value={s[key]} onChange={(v) => setSource({ [key]: v })} hint={`The name after ${site}/`} />;
 
   return (
     <form onSubmit={submit} className="space-y-6">
-      <Section title="The job you want" intro="Used to find jobs and to score them." action={<Button kind="secondary" busy={!!fill.busy} onClick={fillFromResume}>Fill from my resume</Button>}>
+      <Section title="What job do you want?" intro="The app looks for jobs with these titles, and scores each one against your skills." action={<Button kind="secondary" busy={!!fill.busy} onClick={fillFromResume}>Fill from my resume</Button>}>
         {fill.error && <div className="mb-4"><ErrorNote>{fill.error}</ErrorNote></div>}
-        <div className="grid gap-4 sm:grid-cols-2">
-          <ListField label="Job titles" value={p.desiredRoles} onChange={(v) => set({ desiredRoles: v })} placeholder="Full Stack Developer, Node.js Developer" />
-          <ListField label="Skills you want to use" value={p.preferredTechnologies} onChange={(v) => set({ preferredTechnologies: v })} hint="Empty means: the skills in your profile." />
-          <ListField label="Places" value={p.locations} onChange={(v) => set({ locations: v })} placeholder="Pune, Bengaluru, Remote" />
-          <Field label="Where you work">
-            <select className={input} value={p.remote} onChange={(e) => set({ remote: e.target.value })}>
-              <option value="any">Anywhere is fine</option><option value="remote">Only from home</option><option value="hybrid">Partly from home</option><option value="onsite">At the office</option>
-            </select>
-          </Field>
-          <div className="grid grid-cols-2 gap-3">{number('Years asked for, from', 'minExperience', { max: 60 })}{number('to', 'maxExperience', { max: 60 })}</div>
-          <div className="grid grid-cols-[2fr_1fr] gap-3">
-            {number('Pay you expect, per year', 'expectedSalary')}
-            <Field label="Currency"><input className={input} maxLength={10} value={p.currency ?? ''} onChange={(e) => set({ currency: e.target.value.toUpperCase() })} /></Field>
-          </div>
-          <ListField label="Type of job" value={p.jobTypes} onChange={(v) => set({ jobTypes: v })} placeholder="full-time, contract" />
-          <Field label="Notice period" hint="Forms often ask when you can start."><input className={input} value={p.noticePeriod ?? ''} onChange={(e) => set({ noticePeriod: e.target.value })} placeholder="For example: 30 days" /></Field>
+        <div className="space-y-6">
+          <TagsField label="Job titles" value={p.desiredRoles} onChange={(v) => set({ desiredRoles: v })} placeholder="Full Stack Developer" hint="Type a title and press Enter." />
+          <TagsField label="Skills you want to use" value={p.preferredTechnologies} onChange={(v) => set({ preferredTechnologies: v })} placeholder="React" hint="Leave empty to use all the skills in your profile." />
+          <Choices many label="Type of job" options={[...JOB_TYPES, ...types.filter((v) => !JOB_TYPES.some(([k]) => k === v)).map((v) => [v, v])]} value={types} onChange={(v) => set({ jobTypes: v })} />
+          <fieldset>
+            <legend className="mb-1 text-sm font-semibold">Experience the job asks for</legend>
+            <div className="flex flex-wrap items-center gap-2.5">{years('Least years', 'minExperience')}<span>to</span>{years('Most years', 'maxExperience')}<span>years</span></div>
+          </fieldset>
         </div>
       </Section>
 
-      <Section title="Where to look" intro='What "Find new jobs" checks. Only sites that allow it.'>
+      <Section title="Where do you want to work?">
+        <div className="space-y-6">
+          <TagsField label="Places" value={p.locations} onChange={(v) => set({ locations: v })} placeholder="Pune" hint="Cities or countries. Add Remote if you can work from anywhere." />
+          <Choices label="Home or office" value={p.remote} onChange={(v) => set({ remote: v })} options={[['any', 'Anything is fine'], ['remote', 'Only from home'], ['hybrid', 'Partly from home'], ['onsite', 'At the office']]} />
+        </div>
+      </Section>
+
+      <Section title="Pay and start date" intro="Forms often ask for these two. The app uses them as your answers.">
+        <div className="grid items-start gap-x-4 gap-y-6 sm:grid-cols-2">
+          <div className="grid grid-cols-[1fr_7rem] gap-x-3">
+            <Field label="Pay you expect, per year"><input type="number" min="0" className={input} value={p.expectedSalary ?? ''} onChange={(e) => set({ expectedSalary: numberOrNull(e.target.value) })} /></Field>
+            <Field label="Currency"><select className={input} value={p.currency ?? ''} onChange={(e) => set({ currency: e.target.value })}>{[...new Set([...CURRENCIES, p.currency ?? ''])].map((c) => <option key={c}>{c}</option>)}</select></Field>
+            <p className="col-span-2 mt-1 text-sm text-soft">{payInWords(p.expectedSalary, p.currency)}</p>
+          </div>
+          <NoticePeriod value={p.noticePeriod} onChange={(v) => set({ noticePeriod: v })} />
+        </div>
+      </Section>
+
+      <Section title="Where should the app look?" intro={demo ? undefined : 'These are checked when you press "Find new jobs". Turn on at least one.'}>
         {demo ? <Notice title="The demo looks through sample jobs">In the full version you choose real job boards and company career pages here.</Notice> : (
           <>
             <div className="space-y-4">
@@ -83,7 +123,7 @@ export default function SearchSettings({ profile, onSaved, adzunaReady }) {
           </>
         )}
       </Section>
-      <SaveBar {...bar} label="Save preferences" />
+      <SaveBar {...bar} label="Save preferences" next={['#/find', 'Go to Jobs and find new ones']} />
     </form>
   );
 }

@@ -15,6 +15,29 @@ function nextStep(stats, apps) {
   return ['Pick a job to apply to', 'Your best matches are at the top of the list.', 'See matches', '/find'];
 }
 
+const GUIDE = [
+  ['Check your profile', 'Your resume, skills and contact details.', '/profile', 'My profile'],
+  ['Say what job you want', 'Job titles, places and pay.', '/settings', 'Settings'],
+  ['Find jobs', 'Each one gets a score for how well it fits you.', '/find', 'Jobs'],
+  ['Prepare and send', 'Open a job, press "Prepare application", check it, and send it yourself.', '/applications', 'Applications'],
+];
+/** Which page does what, in the order you need them. Open until the first application is sent. */
+function Guide({ open }) {
+  return (
+    <details open={open} className="group mt-6 rounded-2xl border border-line bg-card shadow-card">
+      <summary className="flex min-h-14 items-center justify-between gap-3 px-5 text-lg font-bold sm:px-6">How it works<Icon name="down" className="text-soft transition-transform group-open:rotate-180" /></summary>
+      <ol className="grid gap-x-6 gap-y-5 border-t border-line p-5 sm:grid-cols-2 sm:p-6 xl:grid-cols-4">
+        {GUIDE.map(([title, text, href, page], i) => (
+          <li key={href} className="flex gap-3">
+            <span aria-hidden="true" className="grid size-7 shrink-0 place-items-center rounded-full bg-pine-tint text-sm font-bold text-pine-dark">{i + 1}</span>
+            <div><p className="font-semibold">{title}</p><p className="text-soft">{text}</p><a href={`#${href}`} className={`${button.link} mt-1`}>Open {page}</a></div>
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
 function Stat({ value, label, href }) {
   return (
     <a href={href} className="group rounded-xl px-3 py-2 hover:bg-ink/5">
@@ -50,6 +73,8 @@ export default function DashboardPage({ profile }) {
         </div>
         <a href={`#${href}`} className="inline-flex min-h-12 items-center gap-2 rounded-lg bg-white px-5 font-bold text-pine-dark hover:bg-pine-tint">{action}<Icon name="right" size={18} /></a>
       </section>
+
+      <Guide open={!stats.submitted} />
 
       <div className="-mx-3 my-6 grid grid-cols-2 gap-x-2 gap-y-3 sm:grid-cols-4">
         <Stat value={stats.totalJobs} label={stats.totalJobs === 1 ? 'job found' : 'jobs found'} href="#/find" />

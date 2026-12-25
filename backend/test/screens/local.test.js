@@ -28,7 +28,7 @@ test('your own copy: from an empty app to a prepared application', async () => {
     await go('/settings');
     await button('Fill from my resume').click();
     await page.getByText('You have unsaved changes').waitFor();
-    assert.match(await page.getByLabel('Job titles').inputValue(), /Full Stack Developer/);
+    await button('Remove Full Stack Developer').waitFor();
     await page.getByLabel(/Remotive/).uncheck();
     await button('Save preferences').click();
     await page.getByText('Saved', { exact: true }).waitFor();

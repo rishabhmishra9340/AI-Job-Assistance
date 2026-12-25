@@ -8,17 +8,21 @@ import { useLeaveGuard } from '../hooks/useHashRoute.js';
 import { askToLeave } from '../hooks/useDraft.js';
 import TailoredFile from '../components/TailoredFile.jsx';
 import TailoredText, { hasTailoredText } from '../components/TailoredText.jsx';
-import { input, button, Section, Field, Check } from '../components/form.jsx';
-import { Button, Chips, CopyButton, ErrorNote, Loading, Notice, PageHeader, STATUS, SUBMITTED, StatusTag, confirmAction, external, fmtDate, plural, statusLabel, webLink } from '../components/ui.jsx';
+import { input, button, Section, Field, Check, Choices } from '../components/form.jsx';
+import { Button, Chips, CopyButton, ErrorNote, Loading, Notice, PageHeader, STATUS, SUBMITTED, StatusTag, confirmAction, external, fmtDate, plural, webLink } from '../components/ui.jsx';
 import Icon from '../components/Icon.jsx';
 
 const toLines = (text) => text.split('\n').map((s) => s.trim()).filter(Boolean);
-const STEPS = ['Write', 'Check', 'Send'];
+const STEPS = [
+  ['Write', 'Letter and answers', 'Answer what only you know and read the letter. Then press "Next: check". Nothing is sent from here.'],
+  ['Check', 'Read and approve', 'Read everything once more. If it is right, tick the box and press Approve.'],
+  ['Send', 'You press Submit', 'Open the employer\'s form, put your details in and submit it there. Then press "I sent it" here.'],
+];
 
 function Stepper({ step, reached, done, onStep }) {
   return (
-    <ol className="mb-6 grid grid-cols-3 gap-2">
-      {STEPS.map((label, i) => {
+    <ol className="mb-4 grid grid-cols-3 gap-2">
+      {STEPS.map(([label, about], i) => {
         const current = step === i;
         const complete = done > i;
         return (
@@ -26,7 +30,7 @@ function Stepper({ step, reached, done, onStep }) {
             <button type="button" disabled={i > reached} aria-current={current ? 'step' : undefined} onClick={() => onStep(i)}
               className={`flex min-h-12 w-full items-center gap-2.5 border-t-4 pt-2 text-left font-semibold disabled:text-soft ${current ? 'border-pine text-pine' : complete ? 'border-pine/40' : 'border-line'}`}>
               <span aria-hidden="true" className={`grid size-7 shrink-0 place-items-center rounded-full text-sm ${current ? 'bg-pine text-white' : complete ? 'bg-pine-tint text-pine' : 'bg-line text-ink'}`}>{complete && !current ? <Icon name="check" size={15} /> : i + 1}</span>
-              {label}{complete && <span className="sr-only"> (done)</span>}
+              <span className="leading-tight">{label}<span aria-hidden="true" className="block text-[13px] font-normal text-soft max-sm:hidden">{about}</span></span>{complete && <span className="sr-only"> (done)</span>}
             </button>
           </li>
         );
@@ -79,35 +83,44 @@ function Write({ app, locked, onSaved, onNext }) {
   });
   const open = draft.answers.filter((a) => !a.answer?.trim()).length;
   const warnings = [...(pkg.warnings ?? []), ...(pkg.resumeWarnings ?? [])];
-  // What needs you comes first; the order of the rest stays as it was.
-  const order = draft.answers.map((_, i) => i).sort((a, b) => Number(Boolean(pkg.answers[a]?.answer?.trim())) - Number(Boolean(pkg.answers[b]?.answer?.trim())) || a - b);
+  // What needs you comes first. Decided by what is saved, so a box never moves while you type in it.
+  const all = draft.answers.map((_, i) => i);
+  const isEmpty = (i) => !pkg.answers[i]?.answer?.trim();
+  const waiting = locked ? [] : all.filter(isEmpty);
+  const ready = locked ? all : all.filter((i) => !isEmpty(i));
+  const answerBox = (i) => {
+    const a = draft.answers[i];
+    const empty = !a.answer?.trim();
+    return (
+      <Field key={a.question} label={a.question} hint={empty ? undefined : a.basedOn}>
+        <textarea className={`${input} ${empty && !locked ? 'border-sun bg-sun-tint' : ''}`} rows={2} disabled={locked} placeholder={locked ? undefined : 'Write your answer'} value={a.answer ?? ''} onChange={(e) => edit((d) => { d.answers[i].answer = e.target.value; })} />
+      </Field>
+    );
+  };
 
   return (
     <div className="space-y-6">
       {warnings.length > 0 && !locked && <Notice tone="todo" title="Please check"><ul className="list-disc pl-5">{warnings.map((w) => <li key={w}>{w}</li>)}</ul></Notice>}
-      <Section title="Cover letter">
-        <Field label="Your letter"><textarea className={input} rows={15} disabled={locked} value={draft.coverLetter ?? ''} onChange={(e) => edit((d) => { d.coverLetter = e.target.value; })} /></Field>
-        {pkg.gaps?.length > 0 && <div className="mt-4"><p className="mb-1.5 text-sm text-soft">The job also asks for these. They are not in your profile, so the letter does not mention them:</p><Chips items={pkg.gaps} tone="bg-rust-tint text-rust" /></div>}
+      <Section title={locked ? 'Answers' : waiting.length ? `${plural(waiting.length, 'question')} only you can answer` : 'Answers'} intro={locked ? undefined : waiting.length ? 'Your profile has no answer for these. Forms often ask them.' : 'All questions are answered.'}>
+        {waiting.length > 0 && <div className="space-y-5">{waiting.map(answerBox)}</div>}
+        {ready.length > 0 && (
+          <details open={locked || undefined} className={`group ${waiting.length ? 'mt-6 border-t border-line pt-4' : ''}`}>
+            <summary className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-pine">See the {plural(ready.length, 'answer')} already filled in<Icon name="down" size={16} className="transition-transform group-open:rotate-180" /></summary>
+            <div className="mt-4 space-y-5">{ready.map(answerBox)}</div>
+          </details>
+        )}
+        {!locked && (
+          <details className="group mt-3">
+            <summary className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-pine">Add a question from the form<Icon name="down" size={16} className="transition-transform group-open:rotate-180" /></summary>
+            <div className="mt-3"><Field label="What does the form ask?" hint="One question on each line. The app answers what it can from your profile."><textarea className={input} rows={2} value={questions} onChange={(e) => setQuestions(e.target.value)} /></Field></div>
+            <Button kind="secondary" className="mt-3" busy={busy === 'answers'} busyLabel="Adding…" disabled={!!busy || !questions.trim()} onClick={addQuestions}>Add questions</Button>
+          </details>
+        )}
       </Section>
 
-      <Section title="Answers" intro={locked ? undefined : open ? `${plural(open, 'question')} only you can answer. The others come from your profile.` : 'All questions are answered.'}>
-        <div className="space-y-5">
-          {order.map((i) => {
-            const a = draft.answers[i];
-            const empty = !a.answer?.trim();
-            return (
-              <Field key={a.question} label={a.question} hint={empty ? 'Your profile has no answer for this.' : a.basedOn}>
-                <textarea className={`${input} ${empty && !locked ? 'border-sun bg-sun-tint' : ''}`} rows={(a.answer?.length ?? 0) > 90 ? 4 : 2} disabled={locked} value={a.answer ?? ''} onChange={(e) => edit((d) => { d.answers[i].answer = e.target.value; })} />
-              </Field>
-            );
-          })}
-        </div>
-        {!locked && (
-          <div className="mt-6 border-t border-line pt-5">
-            <Field label="Does the form ask something else?" hint="One question on each line."><textarea className={input} rows={2} value={questions} onChange={(e) => setQuestions(e.target.value)} /></Field>
-            <Button kind="secondary" className="mt-3" busy={busy === 'answers'} busyLabel="Adding…" disabled={!!busy || !questions.trim()} onClick={addQuestions}>Add questions</Button>
-          </div>
-        )}
+      <Section title="Cover letter" intro={locked ? undefined : 'Read it and change what you like. It is written only from your profile.'}>
+        <Field label="Your letter"><textarea className={input} rows={15} disabled={locked} value={draft.coverLetter ?? ''} onChange={(e) => edit((d) => { d.coverLetter = e.target.value; })} /></Field>
+        {pkg.gaps?.length > 0 && <div className="mt-4"><p className="mb-1.5 text-sm text-soft">The job also asks for these. They are not in your profile, so the letter does not mention them:</p><Chips items={pkg.gaps} tone="bg-rust-tint text-rust" /></div>}
       </Section>
 
       <Section title="Resume for this job">
@@ -127,7 +140,7 @@ function Write({ app, locked, onSaved, onNext }) {
           <Button busy={busy === 'next'} busyLabel="Saving…" disabled={!!busy} onClick={() => run('next', async () => { if (dirty) await save(); await onNext(); })}>{dirty ? 'Save and check' : 'Next: check'}</Button>
           {dirty && <Button kind="secondary" busy={busy === 'save'} busyLabel="Saving…" disabled={!!busy} onClick={() => run('save', async () => { await save(); await onSaved(); })}>Save</Button>}
           <Button kind="quiet" busy={busy === 'generate'} busyLabel="Writing…" disabled={!!busy} onClick={again}>Write it again</Button>
-          {error ? <p role="alert" className="text-rust">{error}</p> : dirty && <p className="text-sm text-soft">Not saved yet</p>}
+          {error ? <p role="alert" className="text-rust">{error}</p> : <p className="text-sm text-soft">{[dirty && 'Not saved yet', open > 0 && `${plural(open, 'question')} left`].filter(Boolean).join(' · ')}</p>}
         </div>
       )}
     </div>
@@ -240,18 +253,33 @@ function Send({ app, review, assist, onSaved }) {
 
 // ------------------------------------------------------------------ status and notes
 
+const WHAT_NOW = {
+  Applied: 'Waiting for a reply. Choose another one when you hear back.',
+  Interview: 'Good luck! Use the notes for dates and names.',
+  Rejected: 'It happens. Your next match may fit better.',
+  'No Response': 'You can still change this if they write back.',
+};
+
 function Tracking({ app, onSaved }) {
   const [notes, setNotes] = useState(app.notes ?? '');
-  const { error, run } = useAction();
+  const { busy, error, run } = useAction();
   const save = (patch) => run('track', async () => { await updateApplication(app._id, patch); await onSaved(); });
+  const sent = SUBMITTED.includes(app.status);
+  const options = (list) => list.map((v) => [v, STATUS[v].label]);
   return (
-    <Section title="Status and notes">
-      <div className="grid gap-4 sm:grid-cols-[13rem_1fr]">
-        <Field label="Status"><select className={input} value={app.status} onChange={(e) => save({ status: e.target.value })}>{Object.entries(STATUS).map(([v, s]) => <option key={v} value={v}>{s.label}</option>)}</select></Field>
-        <Field label="Notes" hint="Saved when you click outside the box."><textarea className={input} rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (app.notes ?? '') && save({ notes })} /></Field>
+    <Section title={sent ? 'What happened next?' : 'Your notes'} intro={sent ? undefined : 'Only for you. The employer never sees them.'}>
+      <div className="space-y-5">
+        {sent && <Choices label="Status" options={options(SUBMITTED)} value={app.status} disabled={!!busy} onChange={(status) => save({ status })} hint={WHAT_NOW[app.status]} />}
+        <Field label="Notes" hint={notes !== (app.notes ?? '') ? 'Click outside the box to save.' : app.notes ? 'Saved' : undefined}><textarea className={input} rows={2} value={notes} placeholder="For example: Asha from HR called, talk again on Monday" onChange={(e) => setNotes(e.target.value)} onBlur={() => notes !== (app.notes ?? '') && save({ notes })} /></Field>
+        <ErrorNote>{error}</ErrorNote>
+        <details className="group">
+          <summary className="inline-flex min-h-9 items-center gap-1.5 font-semibold text-pine">{sent ? 'History' : 'Status and history'}<Icon name="down" size={16} className="transition-transform group-open:rotate-180" /></summary>
+          <div className="mt-3 space-y-4">
+            {app.statusHistory?.length > 0 && <ol className="space-y-1.5">{app.statusHistory.map((h, i) => <li key={i} className="flex flex-wrap items-center gap-2"><StatusTag status={h.status} /><span className="text-sm text-soft">{fmtDate(h.at)}</span></li>)}</ol>}
+            <Field label="Change the status by hand" hint="Usually not needed: the app does this when you approve or press &quot;I sent it&quot;." className="max-w-xs"><select className={input} value={app.status} disabled={!!busy} onChange={(e) => save({ status: e.target.value })}>{options(Object.keys(STATUS)).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Field>
+          </div>
+        </details>
       </div>
-      {app.statusHistory?.length > 0 && <p className="mt-4 text-sm text-soft">History: {app.statusHistory.map((h) => `${statusLabel(h.status)} (${fmtDate(h.at)})`).join(', then ')}</p>}
-      <div className="mt-3 empty:hidden"><ErrorNote>{error}</ErrorNote></div>
     </Section>
   );
 }
@@ -292,6 +320,7 @@ export default function ApplicationPage({ id }) {
       </PageHeader>
       {error && <div className="mb-4"><ErrorNote>{error}</ErrorNote></div>}
       <Stepper step={shown} reached={reached} done={done} onStep={(n) => (shown === 0 ? go(n) : setStep(n))} />
+      {!locked && <p className="mb-6 max-w-2xl text-soft">{STEPS[shown][2]}</p>}
       {/* Step 1 stays in the page while hidden, so unsaved words are never lost by looking at another step. */}
       <div hidden={shown !== 0}><Write key={`${app.package?.version}-${app.package?.editedAt}-${app.package?.resumeGeneratedAt}`} app={app} locked={locked} onSaved={load} onNext={() => go(1)} /></div>
       {shown === 1 && <CheckStep key={app.updatedAt} app={app} review={review} locked={locked} onBack={() => setStep(0)} onApproved={() => go(2)} />}

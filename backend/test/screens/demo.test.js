@@ -39,8 +39,8 @@ for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, hei
       await button('I sent it').click();
       await button('Yes, I sent it').click();
       await page.getByText(/^Sent on/).waitFor();
-      await page.getByLabel('Status').selectOption('Interview');
-      await page.getByText(/then Interview/).waitFor();
+      await page.getByText('Interview', { exact: true }).first().click();
+      await page.getByText('Good luck!').waitFor();
       clean();
     } finally { await close(); }
   });
@@ -122,12 +122,16 @@ test('changing the profile warns before leaving, saves, and offers new scores', 
     await go('/profile');
     const work = page.getByLabel('What you usually do at work');
     assert.match(await work.inputValue(), /40,000 shoppers/);
-    await page.getByLabel('Frameworks').fill('Express, React');
+    const tag = (name) => button(`Remove ${name}`);
+    await tag('Next.js').click();
+    await page.getByLabel('Frameworks').fill('Svelte, Vue');
+    await tag('Svelte').waitFor(); // a comma ends a tag; what is still being typed counts too
     await page.getByRole('link', { name: 'Jobs', exact: true }).click();
     await button('Stay').click();
-    assert.equal(await page.getByLabel('Frameworks').inputValue(), 'Express, React');
+    await tag('Vue').waitFor();
     await button('Save profile').click();
     await page.getByText('Saved', { exact: true }).waitFor();
+    assert.equal(await tag('Svelte').count() + await tag('Vue').count() + await tag('Next.js').count(), 2);
     assert.match(await work.inputValue(), /40,000 shoppers/, 'numbers with commas survive');
     await page.getByRole('link', { name: 'Jobs', exact: true }).click();
     await page.getByText('Some scores are old').waitFor();
@@ -143,12 +147,23 @@ test('settings are kept, and impossible ones are explained', async () => {
   const { page, button, go, problems, close } = await visitor();
   try {
     await go('/settings');
-    await page.getByLabel('Years asked for, from').fill('9');
+    await page.getByLabel('Least years').fill('9');
     await button('Save preferences').click();
     await page.getByText(/cannot be more than/).waitFor();
-    await page.getByLabel('Years asked for, from').fill('3');
+    await page.getByLabel('Least years').fill('3');
+    await page.getByLabel('Job titles').fill('Platform Engineer');
+    await page.getByLabel('Job titles').press('Enter');
+    await page.getByLabel('Pay you expect').fill('800000');
+    await page.getByLabel('Currency').selectOption('INR');
+    await page.getByText('That is 8 lakh rupees a year.').waitFor();
+    await page.getByLabel('Notice period').selectOption('15 days');
+    await page.getByText('Contract', { exact: true }).click();
     await button('Save preferences').click();
     await page.getByText('Saved', { exact: true }).waitFor();
+    await page.reload();
+    await button('Remove Platform Engineer').waitFor();
+    assert.equal(await page.getByLabel('Notice period').inputValue(), '15 days');
+    assert.equal(await page.getByLabel('Contract').isChecked(), true);
     await page.getByRole('link', { name: 'Letter and answers' }).click();
     await button('Add answer').click();
     await page.getByLabel('Question').fill('Why do you want to work at {company}?');
