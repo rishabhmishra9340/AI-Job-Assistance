@@ -72,6 +72,7 @@ const profileSchema = new Schema(
     currentTitle: String,
     totalExperienceYears: Number,
     technicalSkills: [String],
+    addedSkills: [String], // skills the user confirmed on a job; kept when a new resume is uploaded
     frameworks: [String],
     companies: [companySchema],
     projects: [projectSchema],

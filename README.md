@@ -54,7 +54,7 @@ Both need MongoDB's `mongod` program on this computer, or the address of an empt
 
 ## Rules it keeps
 
-- **Nothing is made up.** Letters and resume versions only use what is in your profile. What the app does not know, it asks you.
+- **Nothing is made up.** Letters and resume versions only use what is in your profile. What the app does not know, it asks you. A missing skill is added to a resume only after you say you have it.
 - **It never submits.** On Greenhouse, Lever and Ashby forms it can fill in the empty text boxes and attach your resume in a visible browser window. You check the form and submit it.
 - **It never gets around protections.** It does not solve CAPTCHAs, sign in for you, or read LinkedIn, Naukri, Indeed or Glassdoor.
 - **Your data stays on your computer.** By default the app only answers to the computer it runs on, and refuses requests from other websites.

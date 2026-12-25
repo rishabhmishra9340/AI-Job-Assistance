@@ -71,3 +71,53 @@ test('other websites cannot change anything', async () => {
   assert.equal((await call('POST', '/jobs/match', {}, { origin: 'https://evil.example' })).status, 403);
   assert.equal((await call('POST', '/jobs/match', {}, { origin: app.base })).status, 202);
 });
+
+test('a missing skill is added only after you say you have it, and is remembered', async () => {
+  const text = `Backend Developer at Gap Works\nLocation: Pune, India\nRequirements\n- 3-5 years of experience\n- Python, Java and Kubernetes\n- RESTful APIs\nResponsibilities\n- Build services that people enjoy using every day`;
+  const { job } = (await call('POST', '/jobs/import-text', { text })).data;
+  const { application } = (await call('POST', `/jobs/${job._id}/application`)).data;
+  const path = `/applications/${application._id}/tailored-file`;
+  const file = async () => Buffer.from(await (await fetch(`${app.base}/api${path}/download`)).arrayBuffer());
+  const { extractResumeText } = await import('../src/services/resume.service.js');
+  const read = async (buffer) => extractResumeText({ buffer, originalname: 'resume.docx' });
+
+  const made = (await call('POST', path)).data;
+  assert.deepEqual([...made.missing].sort(), ['Java', 'Kubernetes']);
+  assert.ok(made.matched.includes('REST API'));
+  assert.doesNotMatch(await read(await file()), /\bJava\b|Kubernetes/);
+  assert.equal((await call('POST', path, { haveSkills: ['Cobol'] })).status, 400);
+
+  const added = (await call('POST', path, { haveSkills: ['Java'] })).data;
+  assert.deepEqual(added.missing, ['Kubernetes']);
+  assert.match(await read(await file()), /Languages: [^\n]*\bJava\b/);
+
+  // Your own edited file: the skill goes into it, and it stays your file.
+  const form = new FormData();
+  form.append('resume', new Blob([await file()]), 'mine.docx');
+  assert.deepEqual((await call('POST', `${path}/upload`, form)).data.missing, ['Kubernetes']);
+  // An answer saved by an older version corrects itself.
+  await mongoose.model('TailoredResume').updateOne({ application: application._id }, { missing: ['REST API', 'Kubernetes'] });
+  assert.deepEqual((await call('GET', path)).data.missing, ['Kubernetes']);
+  const own = (await call('POST', path, { haveSkills: ['Kubernetes'] })).data;
+  assert.deepEqual([own.custom, own.fileName, own.missing], [true, 'mine.docx', []]);
+  assert.match(await read(await file()), /Tools: [^\n]*Kubernetes/);
+
+  // A new resume keeps what you confirmed, unless you took it off your profile.
+  const { resume } = await (await import('../src/demo/sample-person.js')).samplePerson();
+  const upload = async () => {
+    const f = new FormData();
+    f.append('resume', new Blob([resume.file], { type: resume.mimeType }), resume.fileName);
+    return (await call('POST', '/profile/resume', f)).data.technicalSkills;
+  };
+  const skills = await upload();
+  assert.ok(skills.includes('Java') && skills.includes('Kubernetes'));
+  await call('PUT', '/profile', { technicalSkills: skills.filter((s) => s !== 'Java') });
+  assert.ok(!(await upload()).includes('Java'));
+});
+
+test('"REST" is the technology only in capitals', async () => {
+  const { skillTools } = await import('../src/services/free-ai.service.js');
+  assert.ok(skillTools.skillsIn('GraphQL | REST | SQL').includes('rest api'));
+  assert.ok(skillTools.skillsIn('Built REST APIs').includes('rest api'));
+  assert.ok(!skillTools.skillsIn('and the rest of the team').includes('rest api'));
+});

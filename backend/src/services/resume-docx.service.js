@@ -5,7 +5,8 @@
  * - bullets inside each job / project: the ones this job asks about come first;
  * - projects: the most relevant one first (only when every project block has the same layout);
  * - items inside a "Label: a | b | c" skills line: the ones this job asks about come first.
- * Nothing is reworded, added or removed. Fonts, sizes, colours, spacing, headings, section order, job order,
+ * Nothing is reworded or removed. The only thing ever added is a skill the user said they have (`addSkills`), at the
+ * end of a skills line that is already there. Fonts, sizes, colours, spacing, headings, section order, job order,
  * dates and links stay exactly as they are: each paragraph keeps its own formatting slot and only its text
  * moves. A final check compares the text of the new file with the original and refuses to produce a file
  * if anything other than the order changed.
@@ -225,6 +226,37 @@ function reorderSkillLine(p, keywords, changes) {
   changes.push(`Skills (${label}): ${top.join(', ')} moved to the front`);
 }
 
+const SEPARATORS = [' | ', '|', ', ', ',', ' • ', ' · ', ' / '];
+const separatorOf = (text) => SEPARATORS.find((s) => text.split(s).length > 2);
+
+// Which skills line a skill belongs on, by the line's own label. Anything else goes on the first line.
+const LINES = [
+  [/database|storage/i, ['mongodb', 'mongoose', 'postgresql', 'mysql', 'sql', 'nosql', 'redis', 'dynamodb', 'elasticsearch', 'opensearch']],
+  [/test/i, ['jest', 'vitest', 'cypress', 'playwright', 'selenium']],
+  [/devops|tools|cloud/i, ['docker', 'kubernetes', 'terraform', 'ci/cd', 'jenkins', 'github actions', 'linux', 'git', 'github', 'gitlab', 'npm', 'webpack', 'vite', 'figma']],
+  [/cloud|aws/i, ['aws', 'gcp', 'azure', 'lambda', 'ec2', 's3', 'serverless']],
+  [/api|architecture/i, ['rest api', 'graphql', 'grpc', 'microservices', 'websockets', 'kafka', 'rabbitmq', 'oauth', 'jwt']],
+  [/language|framework|programming/i, null],
+];
+
+/** Writes each skill at the end of the best skills line, in that line's own look. */
+function addToSkillLines(paras, skills, changes) {
+  const lines = paras.filter((p) => p.kind === 'p' && p.in === 'skills' && !p.empty && separatorOf(p.text) && !/<w:hyperlink\b/.test(p.xml));
+  if (!lines.length) throw httpError(422, `Your resume has no line with a list of skills, so ${skills.map(pretty).join(', ')} could not be added. Add it in Word, then upload the file here.`, 'NO_SKILLS_LINE');
+  for (const skill of skills) {
+    const labelOf = (p) => p.text.match(/^([^:：]{2,40})[:：]/)?.[1] ?? '';
+    const fits = LINES.filter(([, names]) => !names || names.includes(skill)).flatMap(([label]) => lines.filter((p) => label.test(labelOf(p))));
+    const p = fits[0] ?? lines[0];
+    const last = [...p.xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].filter((m) => m[1].trim()).at(-1);
+    const added = `${last[1].trimEnd()}${separatorOf(p.text)}${encode(pretty(skill))}`;
+    const before = p.text.trimEnd();
+    p.xml = `${p.xml.slice(0, last.index)}<w:t xml:space="preserve">${added}</w:t>${p.xml.slice(last.index + last[0].length)}`;
+    p.text = textOf(p.xml);
+    if (p.text.trimEnd() !== `${before}${separatorOf(before)}${pretty(skill)}`) throw httpError(500, 'The skill could not be added safely, so nothing was changed. Add it in Word, then upload the file here.', 'TAILOR_CHECK_FAILED');
+    changes.push(`Added ${pretty(skill)} to your skills, because you said you have it`);
+  }
+}
+
 /** Project blocks (title line + its bullets). Moved as whole blocks only when all blocks share one layout. */
 function reorderProjectBlocks(paras, start, end, keywords, changes) {
   const blocks = [];
@@ -267,9 +299,11 @@ function ownerName(line) {
 // ---------------------------------------------------------------- main entry
 
 /**
+ * `iHave`: skills the user says they have; the ones this job requires and the resume doesn't show are added.
+ * `reorder: false` leaves the order alone (for a file the user edited themselves).
  * @returns {{ buffer: Buffer, changes: string[], matched: string[], missing: string[] }}
  */
-export async function tailorDocx(fileBuffer, { job, analysis }) {
+export async function tailorDocx(fileBuffer, { job, analysis, iHave = [], reorder = true }) {
   let zip;
   try {
     zip = await JSZip.loadAsync(fileBuffer);
@@ -287,6 +321,10 @@ export async function tailorDocx(fileBuffer, { job, analysis }) {
   const keywords = jobKeywords(job, analysis);
   const changes = [];
 
+  const own = new Set(iHave.map(pretty));
+  const toAdd = missingFrom(paras.map((p) => p.text ?? textOf(p.xml)).join('\n'), keywords).filter((k) => own.has(pretty(k)));
+  if (toAdd.length) addToSkillLines(paras, toAdd, changes);
+
   // Section ranges.
   const ranges = [];
   paras.forEach((p, i) => {
@@ -296,7 +334,7 @@ export async function tailorDocx(fileBuffer, { job, analysis }) {
   if (ranges.length) ranges.at(-1).end = paras.length;
   for (const r of ranges) r.end ??= paras.length;
 
-  for (const r of ranges) {
+  for (const r of reorder ? ranges : []) {
     if (r.section === 'experience' || r.section === 'projects') {
       let owner = r.section === 'projects' ? 'Projects' : 'Experience';
       let run = [];
@@ -332,20 +370,28 @@ export async function tailorDocx(fileBuffer, { job, analysis }) {
   return { buffer, changes, ...skillGaps(resumeText, keywords) };
 }
 
-/** What this job asks for that the resume text shows, and the required skills it doesn't (never added). */
+/** Required skills the text doesn't show. */
+function missingFrom(text, keywords) {
+  const have = new Set(mentions(text, keywords));
+  return [...keywords].filter(([k, w]) => w >= 2 && !have.has(k)).map(([k]) => k);
+}
+
+/** True when this job requires `name` (as shown on the screen). */
+export const isRequired = (name, { job, analysis }) => [...jobKeywords(job, analysis)].some(([k, w]) => w >= 2 && pretty(k) === name);
+
+/** What this job asks for that the resume text shows, and the required skills it doesn't. */
 function skillGaps(resumeText, keywords) {
   const have = new Set(mentions(resumeText, keywords));
-  const required = [...keywords].filter(([, w]) => w >= 2).map(([k]) => k);
   return {
     matched: [...keywords.keys()].filter((k) => have.has(k)).map(pretty),
-    missing: required.filter((k) => !have.has(k)).map(pretty),
+    missing: missingFrom(resumeText, keywords).map(pretty),
   };
 }
 
 /** The same check for a resume the user edited themselves (any text, e.g. from an uploaded PDF). */
 export const gapsForText = (resumeText, { job, analysis }) => skillGaps(resumeText, jobKeywords(job, analysis));
 
-/** Same paragraphs, same words: only the order may differ. Otherwise nothing is produced. */
+/** Same paragraphs, same words (added skills are checked where they are added): only the order may differ. */
 function verifySameContent(before, after) {
   const words = (list) =>
     list

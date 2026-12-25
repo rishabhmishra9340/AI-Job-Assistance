@@ -55,11 +55,16 @@ const FRAMEWORKS = new Set([
   'mongoose', 'socket.io',
 ]);
 
+// Other spellings ("NodeJS", "REST APIs", "k8s") count too, except ones that are also ordinary words.
+const SPELLINGS = Object.keys(ALIASES).filter((k) => !['node', 'js', 'ts', 'go', 'rest'].includes(k));
+
 /** Skills named in `text`: the common-technology list plus any `extra` names (e.g. the candidate's own skills). */
 function skillsIn(text, extra = []) {
   // Very short names ("R", "Go", "UI") would match ordinary words, so only longer ones (or C#, C++) are searched.
   const terms = extra.map(canon).filter((k) => k.length >= 3 || /[^a-z]/.test(k));
-  return [...new Set(extractSkills(String(text ?? ''), terms).map(canon))];
+  const found = extractSkills(String(text ?? ''), [...terms, ...SPELLINGS]);
+  if (/\bREST\b/.test(text ?? '')) found.push('rest'); // in capitals it is the technology, not the word
+  return [...new Set(found.map(canon))];
 }
 
 /** Every skill the candidate shows, as canonical names (their lists, projects, and roles). */

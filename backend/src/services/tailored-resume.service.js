@@ -7,7 +7,7 @@ import Job from '../models/Job.js';
 import Profile from '../models/Profile.js';
 import TailoredResume from '../models/TailoredResume.js';
 import { ensureJobAnalysis } from './job-matching.service.js';
-import { tailorDocx, docxToPdf, isDocx, pdfConverter, gapsForText } from './resume-docx.service.js';
+import { tailorDocx, docxToPdf, isDocx, pdfConverter, gapsForText, isRequired } from './resume-docx.service.js';
 import { extractResumeText, safeFileName } from './resume.service.js';
 import { httpError } from '../utils/errors.js';
 
@@ -22,12 +22,29 @@ const isFresh = (doc, profile) =>
   Boolean(doc?.custom) ||
   Boolean(doc && profile?.resume?.uploadedAt && doc.sourceUploadedAt && doc.sourceUploadedAt.getTime() === new Date(profile.resume.uploadedAt).getTime());
 
+/** Reads the file again for the skills it shows, so an older answer never stays on the screen. */
+async function refreshGaps(app, doc) {
+  const job = await Job.findById(app.job);
+  const buffer = [doc.docx, doc.pdf].map((b) => b && Buffer.from(b.buffer ?? b)).find((b) => b?.length);
+  if (!buffer || !(job?.description?.length >= 100)) return;
+  try {
+    const text = await extractResumeText({ buffer, originalname: doc.docx ? 'resume.docx' : 'resume.pdf' });
+    const { matched, missing } = gapsForText(text, { job, analysis: await ensureJobAnalysis(job) });
+    if (String([matched, missing]) === String([doc.matched, doc.missing])) return;
+    Object.assign(doc, { matched, missing });
+    await TailoredResume.updateOne({ _id: doc._id }, { $set: { matched, missing } }, { timestamps: false });
+  } catch (err) {
+    console.warn(`[resume] kept the saved skill list: ${err.message}`);
+  }
+}
+
 /** What the screens show about an application's tailored file (never the file itself). */
 export async function tailoredInfo(app, profile) {
   const doc = await TailoredResume.findOne({ application: app._id }).select('+pdf +docx').lean();
   const base = { canMake: isDocx(profile?.resume), pdfAvailable: Boolean(pdfConverter()) };
   if (!base.canMake) base.reason = 'To keep your design exactly, upload the Word (.docx) version of your resume on the Resume page.';
   if (!doc) return { ...base, exists: false };
+  await refreshGaps(app, doc);
   return {
     ...base,
     exists: true,
@@ -50,36 +67,44 @@ export async function tailoredInfoMany(appIds, profile) {
   return new Map(docs.map((d) => [String(d.application), { exists: true, custom: Boolean(d.custom), fresh: isFresh(d, profile), changes: d.changes.length, missing: d.missing }]));
 }
 
-/** Makes (or remakes) the tailored file for one application. Changing it withdraws an earlier approval. */
-export async function makeTailoredResume(appId) {
+/**
+ * Makes (or remakes) the tailored file for one application. Changing it withdraws an earlier approval.
+ * `haveSkills`: missing skills the user just said they have. They are kept in the profile, so other jobs know too.
+ * If the user uploaded an edited file for this job, they are added to that file and the rest stays as it is.
+ */
+export async function makeTailoredResume(appId, haveSkills = []) {
   const app = await Application.findById(appId);
   if (!app) throw httpError(404, 'Application not found');
   if (SUBMITTED_STATUSES.includes(app.status)) throw httpError(409, 'This application was already submitted.');
   const [job, profile] = await Promise.all([Job.findById(app.job), Profile.current(true)]);
   if (!job) throw httpError(404, 'The job for this application no longer exists');
+  const edited = haveSkills.length ? await TailoredResume.findOne({ application: app._id, custom: true }).select('+docx') : null;
+  if (edited && !edited.docx?.length) throw httpError(422, 'A PDF cannot be changed here. Add the skill in your own file, then upload it again.', 'NEEDS_DOCX');
   if (!profile?.resume?.file?.length) throw httpError(400, 'Upload your resume first');
-  if (!isDocx(profile.resume)) {
+  if (!edited && !isDocx(profile.resume)) {
     throw httpError(422, 'Tailoring keeps your own design, so it needs your resume as a Word (.docx) file. Upload the .docx version on the Resume page.', 'NEEDS_DOCX');
   }
   if (!job.description || job.description.length < 100) throw httpError(422, 'This job has almost no description, so there is nothing to tailor to.');
 
   const analysis = await ensureJobAnalysis(job);
-  const result = await tailorDocx(profile.resume.file, { job, analysis });
+  const unknown = haveSkills.find((s) => !isRequired(s, { job, analysis }));
+  if (unknown) throw httpError(400, `This job does not ask for ${unknown}.`);
+  const iHave = [...(profile.technicalSkills ?? []), ...(profile.frameworks ?? []), ...haveSkills];
+  const result = await tailorDocx(edited?.docx ?? profile.resume.file, { job, analysis, iHave, reorder: !edited });
+  if (haveSkills.length) await Profile.updateOne({ _id: profile._id }, { $addToSet: { technicalSkills: { $each: haveSkills }, addedSkills: { $each: haveSkills } } });
   const pdf = await docxToPdf(result.buffer);
   const doc = await TailoredResume.findOneAndUpdate(
     { application: app._id },
     {
       $set: {
-        sourceFileName: profile.resume.fileName,
-        sourceUploadedAt: profile.resume.uploadedAt,
-        custom: false,
+        ...(edited ? {} : { sourceFileName: profile.resume.fileName, sourceUploadedAt: profile.resume.uploadedAt, custom: false }),
         docx: result.buffer,
         ...(pdf ? { pdf } : {}),
         changes: result.changes.length ? result.changes : ['Already in the best order for this job: nothing moved.'],
         matched: result.matched,
         missing: result.missing,
       },
-      $unset: { customFileName: 1, ...(pdf ? {} : { pdf: 1 }) },
+      $unset: { ...(edited ? {} : { customFileName: 1 }), ...(pdf ? {} : { pdf: 1 }) },
     },
     { upsert: true, returnDocument: 'after' },
   );

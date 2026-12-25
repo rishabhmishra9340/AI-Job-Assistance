@@ -21,9 +21,12 @@ export async function uploadResume(req, res) {
   const text = await extractResumeText(req.file);
   const extracted = await analyzeResume(text);
 
-  // Re-uploading replaces the extracted fields but keeps preferences and hand-entered work authorization.
+  // Re-uploading replaces the extracted fields but keeps preferences, hand-entered work authorization
+  // and the skills the user confirmed for a job.
   const profile = (await Profile.current()) ?? new Profile();
-  profile.set(extracted);
+  const listed = new Set(profile.technicalSkills);
+  const added = (profile.addedSkills ?? []).filter((s) => listed.has(s)); // not the ones removed on My profile
+  profile.set({ ...extracted, technicalSkills: [...new Set([...extracted.technicalSkills, ...added])], addedSkills: added });
   profile.resume = { fileName: safeFileName(req.file.originalname), mimeType: req.file.mimetype, text, file: req.file.buffer, uploadedAt: new Date() };
   await profile.save();
   res.status(201).json(await Profile.current());

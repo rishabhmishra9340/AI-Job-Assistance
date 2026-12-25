@@ -108,6 +108,7 @@ export const applicationUpdateCheck = {
 
 const question = t.str({ min: 1, max: 500 });
 export const generate = { customQuestions: t.list(question, { optional: true, max: 15 }) };
+export const tailoredFile = { haveSkills: t.list(t.str({ min: 1, max: 60 }), { optional: true, max: 20 }) };
 export const answers = { questions: t.list(question, { min: 1, max: 15 }) };
 
 const bullets = t.list(t.str({ max: 1000 }), { max: 20 });

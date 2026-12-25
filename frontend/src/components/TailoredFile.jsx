@@ -8,7 +8,7 @@ import Icon from './Icon.jsx';
 
 /**
  * The resume sent for ONE application, without touching the profile resume:
- * - a tailored copy of the user's own Word resume (same design, only the order changes, nothing added), or
+ * - a tailored copy of the user's own Word resume (same design, only the order changes, plus skills the user says they have), or
  * - the user's own edited file (e.g. that copy after changing it in Word), uploaded for this job only.
  * `info` comes from GET /applications/:id/tailored-file; `onChanged` gets the new info.
  */
@@ -31,6 +31,12 @@ export default function TailoredFile({ appId, info, locked, onChanged }) {
       run('remove', async () => onChanged(await removeTailoredFile(appId)));
     }
   };
+  const addSkill = async (skill) => {
+    if (await confirmAction({ title: `Do you know ${skill}?`, body: `${skill} is added to the skills in this resume and to your profile. You can be asked about it in an interview, so only add what you have really used.`, yes: `Yes, add ${skill}` })) {
+      run(`add ${skill}`, async () => onChanged(await makeTailoredFile(appId, [skill])));
+    }
+  };
+  const canAdd = !locked && info.hasDocx && info.missing?.length > 0;
   const canTailor = !locked && info.canMake;
   const canUpload = !locked && !demo;
 
@@ -38,7 +44,7 @@ export default function TailoredFile({ appId, info, locked, onChanged }) {
     <div className="space-y-4">
       <p className="text-soft">
         {info.custom ? <>Your own file <b className="break-all text-ink">{info.fileName}</b> is used for this job only.</>
-          : info.exists ? 'This job gets its own copy of your resume. Same words and design; the parts it asks about come first.'
+          : info.exists ? 'This job gets its own copy of your resume. Your own words and design; the parts it asks about come first.'
           : info.canMake ? 'The app can make a copy of your Word resume with the parts this job asks about first. Your words and design stay the same.'
           : 'Your normal resume is sent. To get a version for each job, add your resume as a Word file (.docx) on My profile.'}
       </p>
@@ -46,10 +52,26 @@ export default function TailoredFile({ appId, info, locked, onChanged }) {
       {info.exists && (
         <div className="grid gap-5 sm:grid-cols-2">
           <div><h3 className="mb-2 text-sm font-semibold">It shows</h3><Chips items={info.matched} tone="bg-leaf-tint text-leaf" /></div>
-          <div><h3 className="mb-2 text-sm font-semibold">Asked for, but not in it</h3><Chips items={info.missing} tone="bg-rust-tint text-rust" empty="Nothing is missing" /></div>
+          <div><h3 className="mb-2 text-sm font-semibold">Asked for, but not in it</h3>{canAdd ? (
+            <>
+              <ul className="flex flex-wrap gap-2">
+                {info.missing.map((s) => (
+                  <li key={s}>
+                    <button type="button" aria-label={`Add ${s}`} disabled={!!busy} onClick={() => addSkill(s)}
+                      className="inline-flex min-h-9 items-center gap-1 rounded-md bg-rust-tint px-2.5 text-sm font-medium text-rust hover:underline disabled:opacity-50">
+                      <Icon name={busy === `add ${s}` ? 'spinner' : 'plus'} size={14} />{s}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 text-sm text-soft">Do you know one of these? Click it to add it to this resume. The app never adds a skill by itself.</p>
+            </>
+          ) : <Chips items={info.missing} tone="bg-rust-tint text-rust" empty="Nothing is missing" />}
+            {!locked && !info.hasDocx && info.missing?.length > 0 && <p className="mt-2 text-sm text-soft">Skills can only be added to a Word file. Add them in your own file, then upload it again.</p>}
+          </div>
           {!info.custom && (
             <details className="group sm:col-span-2">
-              <summary className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-pine">What was moved<Icon name="down" size={15} className="transition-transform group-open:rotate-180" /></summary>
+              <summary className="inline-flex min-h-9 items-center gap-1.5 text-sm font-semibold text-pine">What was changed<Icon name="down" size={15} className="transition-transform group-open:rotate-180" /></summary>
               <ul className="mt-1 list-disc space-y-1 pl-5 text-sm">{info.changes.map((c) => <li key={c}>{c}</li>)}</ul>
             </details>
           )}

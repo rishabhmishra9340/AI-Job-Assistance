@@ -91,7 +91,7 @@ export const closeAssistantBrowser = () => request('/browser', { method: 'DELETE
 
 // Tailored resume file: your own .docx, re-ordered for one job (same design)
 export const getTailoredFile = (id) => request(`/applications/${id}/tailored-file`);
-export const makeTailoredFile = (id) => request(`/applications/${id}/tailored-file`, { method: 'POST' });
+export const makeTailoredFile = (id, haveSkills) => request(`/applications/${id}/tailored-file`, json('POST', { haveSkills }));
 export function uploadEditedResume(id, file) {
   const form = new FormData();
   form.append('resume', file);

@@ -3,7 +3,7 @@ import { tenantPlugin } from '../demo/tenant.js';
 
 const { Schema } = mongoose;
 
-// A job-specific copy of the user's own .docx resume (same design, only the order changed).
+// A job-specific copy of the user's own .docx resume (same design, only the order changed, plus skills the user confirmed).
 // One per application. The files never leave this machine except when the user uploads them to a form.
 const tailoredResumeSchema = new Schema(
   {
@@ -16,7 +16,7 @@ const tailoredResumeSchema = new Schema(
     customFileName: String, // its name, used as-is when it is uploaded to the form
     changes: [String], // what moved, in plain words
     matched: [String], // job skills the resume shows
-    missing: [String], // required job skills the resume does not show (never added)
+    missing: [String], // required job skills the resume does not show (added only when the user says they have them)
   },
   { timestamps: true },
 );

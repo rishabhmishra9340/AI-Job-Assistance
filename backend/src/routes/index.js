@@ -62,7 +62,7 @@ r.post('/applications/:id/generate', body(rules.generate), h(apps.generate));
 r.post('/applications/:id/answers', body(rules.answers), h(apps.answerQuestions)); // extra questions only
 r.post('/applications/:id/tailor-resume', h(apps.tailorResume)); // only when the user asks
 r.get('/applications/:id/tailored-file', h(apps.tailoredFileInfo));
-r.post('/applications/:id/tailored-file', h(apps.makeTailoredFile)); // only when the user asks
+r.post('/applications/:id/tailored-file', body(rules.tailoredFile), h(apps.makeTailoredFile)); // only when the user asks
 r.get('/applications/:id/tailored-file/download', h(apps.downloadTailoredFile));
 r.post('/applications/:id/tailored-file/upload', upload, h(apps.uploadEditedFile)); // this job only
 r.delete('/applications/:id/tailored-file', h(apps.removeTailoredFile));

@@ -35,7 +35,7 @@ test('your own copy: from an empty app to a prepared application', async () => {
 
     await go('/find');
     await button('Add a job').click();
-    await page.getByLabel('Job text').fill(JOB_TEXT);
+    await page.getByLabel('Job text').fill(JOB_TEXT.replace('- PostgreSQL', '- PostgreSQL and Java'));
     await page.getByLabel(/Link to the job/).fill('https://example.com/jobs/7');
     await button('Add and score').click();
     await page.getByRole('link', { name: 'Open job' }).click();
@@ -44,6 +44,14 @@ test('your own copy: from an empty app to a prepared application', async () => {
     await button('Write a first draft').click();
     await page.getByLabel('Your letter').waitFor();
     assert.match(await page.getByLabel('Your letter').inputValue(), /Test Harbour/);
+    await button('Make a version for this job').click();
+    await button('Add Java').click();
+    await page.getByText('Do you know Java?').waitFor();
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ask.png` });
+    await button('Yes, add Java').click();
+    await button('Add Java').waitFor({ state: 'detached' });
+    await page.getByText('Nothing is missing').waitFor();
+    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-done.png`, fullPage: true });
     clean();
   } finally { await close(); }
 });

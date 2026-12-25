@@ -88,7 +88,7 @@ export async function tailoredFileInfo(req, res) {
 }
 
 export async function makeTailoredFile(req, res) {
-  res.json(await tailored.makeTailoredResume(req.params.id));
+  res.json(await tailored.makeTailoredResume(req.params.id, req.body?.haveSkills));
 }
 
 export async function downloadTailoredFile(req, res) {
