@@ -66,7 +66,7 @@ const applicationSchema = new Schema(
 
 applicationSchema.plugin(tenantPlugin);
 // A compound index can't be `sparse` in the same way, so the demo skips missing URLs with a filter instead.
-uniqueIndex(applicationSchema, { normalizedUrl: 1 }, env.demo ? { partialFilterExpression: { normalizedUrl: { $type: 'string' } } } : { sparse: true });
+uniqueIndex(applicationSchema, { normalizedUrl: 1 }, env.demo || env.onlineData ? { partialFilterExpression: { normalizedUrl: { $type: 'string' } } } : { sparse: true });
 
 applicationSchema.pre('save', function recordStatus() {
   if (this.isNew || this.isModified('status')) this.statusHistory.push({ status: this.status, at: new Date() });

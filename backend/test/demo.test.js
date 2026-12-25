@@ -25,7 +25,8 @@ async function visitor() {
 
 test('nothing is reachable before the demo is started', async () => {
   const call = app.browser();
-  assert.deepEqual((await call('GET', '/demo')).data, { enabled: true, active: false, expiresAt: null, minutes: 60 });
+  assert.deepEqual((await call('GET', '/demo')).data, { enabled: true, active: false, expiresAt: null, minutes: 60, owner: false, canSignIn: false });
+  assert.equal((await call('POST', '/session', { password: '' })).status, 404, 'no password is set, so nobody can sign in');
   for (const path of ['/profile', '/jobs', '/applications', '/queue', '/dashboard/stats', '/settings/status']) {
     const r = await call('GET', path);
     assert.equal(r.status, 401, path);

@@ -21,6 +21,10 @@ export const getDemo = () => request('/demo');
 export const startDemo = () => request('/demo', { method: 'POST' });
 export const leaveDemo = () => request('/demo', { method: 'DELETE' });
 
+// The owner's own account on the public site
+export const signIn = (password) => request('/session', json('POST', { password }));
+export const signOut = () => request('/session', { method: 'DELETE' });
+
 export const getProfile = () => request('/profile');
 
 export function uploadResume(file) {

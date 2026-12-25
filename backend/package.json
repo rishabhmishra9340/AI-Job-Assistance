@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node --watch --env-file=.env src/server.js",
     "start": "node --env-file=.env src/server.js",
-    "start:hosted": "node src/server.js",
+    "start:hosted": "node --max-old-space-size=200 --max-semi-space-size=8 src/server.js",
+    "go-online": "node scripts/go-online.mjs",
     "test": "node test/run.mjs",
     "test:screens": "npm --prefix ../frontend run build && node test/run.mjs screens",
     "smoke:claude": "node --env-file=.env scripts/claude-smoke-test.mjs"

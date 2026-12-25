@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from '../components/Icon.jsx';
-import { confirmAction } from '../components/ui.jsx';
-import { leaveDemo } from '../services/api.js';
+import { Button, confirmAction } from '../components/ui.jsx';
+import { leaveDemo, signOut } from '../services/api.js';
 
 const NAV = [
   ['/', 'Home', 'home'],
@@ -51,7 +51,20 @@ function DemoBar({ expiresAt, onLeft }) {
   );
 }
 
-export default function AppLayout({ path, children, demo, onDemoLeft }) {
+export function SignOut({ onLeft, className = '' }) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  async function leave() {
+    setBusy(true);
+    setFailed(false);
+    // Only say "signed out" when it really happened: this may be somebody else's computer.
+    try { await signOut(); } catch { setBusy(false); setFailed(true); return; }
+    onLeft();
+  }
+  return <Button kind="quiet" className={className} busy={busy} busyLabel="Signing out…" onClick={leave}>{failed ? 'Not signed out. Try again' : 'Sign out'}</Button>;
+}
+
+export default function AppLayout({ path, children, demo, onLeft }) {
   const main = useRef(null);
   const first = useRef(true);
   // After moving to another page, keyboard and screen-reader users continue at its start.
@@ -64,7 +77,7 @@ export default function AppLayout({ path, children, demo, onDemoLeft }) {
     <div className="flex min-h-screen flex-col">
       <a href="#main" onClick={(e) => { e.preventDefault(); main.current?.focus(); }}
         className="sr-only z-50 rounded-lg bg-pine px-4 py-2 font-semibold text-white focus:not-sr-only focus:fixed focus:left-3 focus:top-3">Skip to the page</a>
-      {demo?.active && <DemoBar expiresAt={demo.expiresAt} onLeft={onDemoLeft} />}
+      {demo?.active && <DemoBar expiresAt={demo.expiresAt} onLeft={onLeft} />}
       <div className="mx-auto flex w-full max-w-7xl flex-1">
         <aside className="hidden w-60 shrink-0 border-r border-line lg:block">
           <div className="sticky top-0 px-4 py-6">
@@ -80,11 +93,13 @@ export default function AppLayout({ path, children, demo, onDemoLeft }) {
                 );
               })}
             </nav>
+            {demo?.owner && <SignOut onLeft={onLeft} className="mt-6" />}
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">
           <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden">
             <Brand />
+            {demo?.owner && <SignOut onLeft={onLeft} className="ml-auto" />}
             <a href="#/settings" aria-label="Settings" aria-current={path.startsWith('/settings') ? 'page' : undefined} className="grid size-11 place-items-center rounded-lg text-soft hover:bg-ink/5"><Icon name="gear" size={20} /></a>
           </header>
           <main ref={main} id="main" tabIndex={-1} className="flex-1 px-4 pb-28 pt-6 outline-none lg:px-8 lg:pb-12 lg:pt-8">{children}</main>

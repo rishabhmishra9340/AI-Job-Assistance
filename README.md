@@ -77,6 +77,12 @@ npm --prefix backend run start:hosted
 
 Settings: `DEMO_MODE=true`, `HOST=0.0.0.0`, `MONGODB_URI`, and the site's own name in `ALLOWED_HOSTS` (on Render this is filled in for you).
 
+### Your own account on the same site
+
+Set `OWNER_PASSWORD` (at least 12 characters) and a **Sign in** button appears. Behind it is your own data, with resume upload and real job search on. It never expires, and demo visitors cannot reach it. Five wrong passwords from one address pause signing in for 15 minutes, and changing the password signs out every device.
+
+To move the data from your computer to the site, keep the app running and run `npm run go-online` in `backend/`. Your computer and the site then share the same data. Forms are still filled in only from your computer.
+
 ## Settings
 
 All settings are explained in [backend/.env.example](backend/.env.example). Two optional ones:

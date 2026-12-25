@@ -1,7 +1,9 @@
-import { startDemo } from '../services/api.js';
+import { useState } from 'react';
+import { startDemo, signIn } from '../services/api.js';
 import { useAction } from '../hooks/useAction.js';
 import { Brand } from '../layouts/AppLayout.jsx';
 import ResumeUpload from '../components/ResumeUpload.jsx';
+import { input, Field, button } from '../components/form.jsx';
 import { Button, ErrorNote, Notice, ScoreRing, Chips } from '../components/ui.jsx';
 
 const STEPS = [
@@ -30,12 +32,44 @@ function Example() {
   );
 }
 
+/** For the one person whose real data is on this site. */
+function SignIn({ onSignedIn, onCancel }) {
+  const [password, setPassword] = useState('');
+  const { busy, error, run } = useAction();
+  const submit = (e) => { e.preventDefault(); if (!busy) run('sign-in', async () => { await signIn(password); onSignedIn(); }); };
+  return (
+    <form onSubmit={submit} className="arrive mx-auto mt-12 max-w-sm rounded-2xl border border-line bg-card p-6 shadow-card">
+      <h1 className="text-xl font-bold">Sign in</h1>
+      <p className="mb-4 mt-1 text-soft">For the owner of this site. Everyone else can use the demo.</p>
+      <input type="text" name="username" autoComplete="username" value="owner" readOnly hidden />
+      <Field label="Password">
+        <input className={input} type="password" name="password" autoComplete="current-password" autoFocus required value={password} onChange={(e) => setPassword(e.target.value)} />
+      </Field>
+      <div className="mt-3 empty:hidden"><ErrorNote>{error}</ErrorNote></div>
+      <div className="mt-4 flex gap-2">
+        <Button type="submit" busy={!!busy} busyLabel="Signing in…">Sign in</Button>
+        <Button kind="quiet" onClick={onCancel}>Back to the demo</Button>
+      </div>
+    </form>
+  );
+}
+
 /** First screen: starts the public demo, or (your own copy) asks for your resume. */
-export default function WelcomePage({ demo, ended, onStarted, onProfile }) {
+export default function WelcomePage({ demo, ended, onStarted, onSignedIn, onProfile }) {
+  const [signing, setSigning] = useState(ended === 'owner');
   const { busy, error, run } = useAction();
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
-      <header><Brand /></header>
+      <header className="flex min-h-11 items-center justify-between">
+        <Brand />
+        {demo?.canSignIn && !signing && <button type="button" className={button.quiet} onClick={() => setSigning(true)}>Sign in</button>}
+      </header>
+      {signing ? (
+        <main className="pb-16">
+          {ended === 'owner' && <div className="mx-auto mt-8 max-w-sm"><Notice title="Please sign in again">You were signed out on this device.</Notice></div>}
+          <SignIn onSignedIn={onSignedIn} onCancel={() => setSigning(false)} />
+        </main>
+      ) : (
       <main className="pb-16">
         <div className="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-16">
           <div>
@@ -45,7 +79,7 @@ export default function WelcomePage({ demo, ended, onStarted, onProfile }) {
             </p>
             {demo ? (
               <div className="mt-7 max-w-xl space-y-4">
-                {ended && !error && <Notice title="Your demo has ended">Its data was deleted. You can start a fresh one.</Notice>}
+                {ended === 'demo' && !error && <Notice title="Your demo has ended">Its data was deleted. You can start a fresh one.</Notice>}
                 <ErrorNote>{error}</ErrorNote>
                 <Button busy={!!busy} busyLabel="Preparing your copy…" className="px-6 text-base" onClick={() => run('start', async () => onStarted(await startDemo()))}>Try the demo</Button>
                 <p className="text-sm text-soft">
@@ -69,6 +103,7 @@ export default function WelcomePage({ demo, ended, onStarted, onProfile }) {
           </ol>
         </section>
       </main>
+      )}
     </div>
   );
 }

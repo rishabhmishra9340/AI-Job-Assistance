@@ -20,26 +20,28 @@ if ! node_ok; then
   exit 1
 fi
 
-# ---- MongoDB: an installed mongod first, else the copy downloaded for the tests
-MONGOD="$(command -v mongod || true)"
-if [[ -z "$MONGOD" ]]; then
-  MONGOD="$(ls "$HOME"/.cache/mongodb-binaries/mongod-* 2>/dev/null | sort -V | tail -1)"
-fi
-
 port_busy() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 PIDS=()
 cleanup() {
   echo
   echo "Stopping…"
-  for pid in "${PIDS[@]}"; do kill "$pid" 2>/dev/null; done
+  for pid in ${PIDS[@]+"${PIDS[@]}"}; do kill "$pid" 2>/dev/null; done
   wait 2>/dev/null
   echo "Stopped."
 }
 trap cleanup EXIT
 trap 'exit 0' INT TERM
 
-if port_busy 27017; then
+# ---- MongoDB: an installed mongod first, else the copy downloaded for the tests
+MONGOD="$(command -v mongod || true)"
+if [[ -z "$MONGOD" ]]; then
+  MONGOD="$(ls "$HOME"/.cache/mongodb-binaries/mongod-* 2>/dev/null | sort -V | tail -1)"
+fi
+
+if grep -qE '^ONLINE_DATA=true' "$ROOT/backend/.env" 2>/dev/null; then
+  echo "Using your data online."
+elif port_busy 27017; then
   echo "MongoDB is already running on port 27017, using it."
 elif [[ -n "$MONGOD" ]]; then
   "$MONGOD" --dbpath "$ROOT/backend/.mongo-data" --bind_ip 127.0.0.1 --port 27017 --quiet >"$LOGS/mongod.log" 2>&1 &

@@ -9,8 +9,15 @@ const demo = process.env.DEMO_MODE === 'true';
 // Render gives every web service its public name here.
 const publicHost = (process.env.RENDER_EXTERNAL_HOSTNAME || '').toLowerCase();
 
+// The owner's password on the public site. A short one is refused at the start: this is all that protects the data.
+const ownerPassword = process.env.OWNER_PASSWORD || '';
+if (demo && ownerPassword && ownerPassword.length < 12) throw new Error('OWNER_PASSWORD must have at least 12 characters');
+
 export const env = {
   demo,
+  ownerPassword,
+  // This computer, but with the owner's data on the public site's database (see scripts/go-online.mjs).
+  onlineData: !demo && process.env.ONLINE_DATA === 'true',
   demoMinutes: num(process.env.DEMO_MINUTES, 60),
   demoMaxVisitors: num(process.env.DEMO_MAX_VISITORS, 150),
   demoStartsPer10Min: num(process.env.DEMO_STARTS_PER_10_MIN, 20), // everyone together
@@ -28,7 +35,7 @@ export const env = {
   // free (default): rules only, no API and no cost. claude: the Claude API (needs ANTHROPIC_API_KEY, paid).
   aiMode: process.env.AI_MODE === 'claude' && !demo ? 'claude' : 'free',
   claudeModel: process.env.CLAUDE_MODEL || 'claude-opus-5-5',
-  adzuna: demo ? {} : { appId: process.env.ADZUNA_APP_ID, appKey: process.env.ADZUNA_APP_KEY },
+  adzuna: { appId: process.env.ADZUNA_APP_ID, appKey: process.env.ADZUNA_APP_KEY },
   discoveryCron: demo ? '' : process.env.DISCOVERY_CRON || '',
   autoMatch: process.env.AUTO_MATCH === 'true',
   discoveryMaxAgeDays: num(process.env.DISCOVERY_MAX_AGE_DAYS, 45),

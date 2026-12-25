@@ -7,6 +7,7 @@ import routes from './routes/index.js';
 import { toClientError } from './services/claude.service.js';
 import { codeFor, httpError } from './utils/errors.js';
 import { demoRoutes, demoGate } from './demo/demo.routes.js';
+import { ownerRoutes } from './demo/owner.js';
 
 const app = express();
 app.disable('x-powered-by');
@@ -57,6 +58,7 @@ app.use('/api', (_req, res, next) => {
 app.use(express.json({ limit: env.demo ? '100kb' : '2mb' }));
 
 app.use('/api/demo', demoRoutes);
+app.use('/api/session', ownerRoutes);
 app.use('/api', demoGate, routes);
 app.use('/api', (req, _res, next) => next(Object.assign(new Error(`No API route for ${req.method} ${req.path}`), { status: 404 })));
 

@@ -19,6 +19,8 @@ export { playwrightAvailable }; // the Settings status still asks this file
  * - Never touches CAPTCHAs or sign-in pages; if the form needs a login, it stops.
  */
 
+const FORMS_OFF = 'Forms are only filled in by the copy on your own computer, because that opens a browser window there.';
+
 const PLATFORMS = [
   { name: 'lever', hosts: ['jobs.lever.co'] },
   { name: 'greenhouse', hosts: ['boards.greenhouse.io', 'job-boards.greenhouse.io'] },
@@ -26,7 +28,7 @@ const PLATFORMS = [
 ];
 
 export function assistSupport(url) {
-  if (env.demo) return { supported: false, reason: 'Form filling is turned off in the demo.' };
+  if (env.demo) return { supported: false, reason: FORMS_OFF };
   let host;
   try {
     host = new URL(url).hostname.toLowerCase();
@@ -133,7 +135,7 @@ export async function fillApplicationForm(page, data) {
 const sessions = new Map(); // applicationId -> its tab (or 'starting' while it opens)
 
 export async function startAssist(id) {
-  if (env.demo) throw httpError(403, 'Form filling is turned off in the demo.', 'DEMO_OFF');
+  if (env.demo) throw httpError(403, FORMS_OFF, 'DEMO_OFF');
   const app = await Application.findById(id);
   if (!app) throw httpError(404, 'Application not found');
   const review = await reviewDetails(id);

@@ -21,3 +21,5 @@ services:
         value: "true"
       - key: MONGODB_URI
         sync: false
+      - key: OWNER_PASSWORD # optional: lets you sign in to your own data, at least 12 characters
+        sync: false

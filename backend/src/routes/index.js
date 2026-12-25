@@ -1,3 +1,4 @@
+import { AsyncResource } from 'node:async_hooks';
 import { Router } from 'express';
 import multer from 'multer';
 import { asyncHandler as h, httpError } from '../utils/errors.js';
@@ -12,12 +13,15 @@ import * as queue from '../controllers/queue.controller.js';
 import { body, query, objectIdParam } from '../utils/validate.js';
 import * as rules from './rules.js';
 
-const upload = multer({
+const uploads = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 5 * 1024 * 1024, files: 1, fields: 5, parts: 10 },
   fileFilter: (_req, file, cb) =>
     isSupported(file) ? cb(null, true) : cb(httpError(400, 'Only PDF and DOCX files are supported', 'UNSUPPORTED_FILE')),
 });
+
+// Reading a file ends in the network's own callback, which has lost whose request it is (see demo/tenant.js).
+const upload = (req, res, next) => uploads.single('resume')(req, res, AsyncResource.bind(next));
 
 const r = Router();
 
@@ -27,7 +31,7 @@ r.param('jobId', objectIdParam);
 
 // Resume profile (Module 1) + search settings (Module 2)
 r.get('/profile', h(profile.getProfile));
-r.post('/profile/resume', upload.single('resume'), h(profile.uploadResume));
+r.post('/profile/resume', upload, h(profile.uploadResume));
 r.put('/profile', body(rules.profileUpdate), h(profile.updateProfile));
 r.put('/profile/preferences', body(rules.preferencesUpdate, rules.preferencesCheck), h(profile.updatePreferences));
 r.put('/profile/writing', body(rules.writingUpdate), h(profile.updateWriting));
@@ -60,7 +64,7 @@ r.post('/applications/:id/tailor-resume', h(apps.tailorResume)); // only when th
 r.get('/applications/:id/tailored-file', h(apps.tailoredFileInfo));
 r.post('/applications/:id/tailored-file', h(apps.makeTailoredFile)); // only when the user asks
 r.get('/applications/:id/tailored-file/download', h(apps.downloadTailoredFile));
-r.post('/applications/:id/tailored-file/upload', upload.single('resume'), h(apps.uploadEditedFile)); // this job only
+r.post('/applications/:id/tailored-file/upload', upload, h(apps.uploadEditedFile)); // this job only
 r.delete('/applications/:id/tailored-file', h(apps.removeTailoredFile));
 r.put('/applications/:id/package', body(rules.packageUpdate), h(apps.updatePackage));
 r.get('/applications/:id/review', h(apps.review));

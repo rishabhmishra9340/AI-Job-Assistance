@@ -1,0 +1,43 @@
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { startApp } from '../helpers.js';
+import { open } from './browser.js';
+
+const PASSWORD = 'correct-horse-battery';
+let app;
+before(async () => { app = await startApp('screens-owner', { DEMO_MODE: 'true', OWNER_PASSWORD: PASSWORD }); });
+after(() => app.stop());
+
+for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, height: 812 }]]) {
+  test(`${device}: sign in, use your own data, sign out`, async () => {
+    const { samplePerson } = await import('../../src/demo/sample-person.js');
+    const { resume } = await samplePerson();
+    const { page, button, go, problems, close } = await open(app.base, size);
+    try {
+      await button('Sign in').click();
+      await page.getByLabel('Password').fill('wrong password');
+      await button('Sign in').click();
+      await page.getByText('That password is not right.').waitFor();
+      await page.getByLabel('Password').fill(PASSWORD);
+      await page.getByLabel('Password').press('Enter');
+      if (device === 'laptop') {
+        await page.locator('input[type=file]').setInputFiles({ name: 'Mine.docx', mimeType: resume.mimeType, buffer: resume.file });
+        await button('Read my resume').click();
+        await page.getByRole('heading', { name: 'My profile' }).waitFor();
+      }
+      await go('/');
+      await page.getByText('Find your first jobs').waitFor(); // the second device finds the same data
+      assert.equal(await page.getByText('Leave demo').count(), 0);
+      await page.reload();
+      await page.getByText('Find your first jobs').waitFor();
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${device}-owner.png` });
+      await page.getByRole('button', { name: 'Sign out' }).filter({ visible: true }).click();
+      await button('Try the demo').waitFor();
+      if (process.env.SHOTS) { await button('Sign in').click(); await page.screenshot({ path: `${process.env.SHOTS}/${device}-signin.png` }); await button('Back to the demo').click(); }
+      await button('Try the demo').click();
+      await page.getByText('Hello, Riya').waitFor();
+      assert.deepEqual(problems.filter((p) => !/401/.test(p)), []);
+    } finally { await close(); }
+  });
+}

@@ -12,7 +12,7 @@ import { normalizeUrl, jobFingerprint } from '../utils/url.js';
 import { extractSkills, extractExperience, titleRelevance, locationFits, offTrackTitle, titleYears } from '../utils/jobText.js';
 
 import { env } from '../config/env.js';
-import { tenantKey } from '../demo/tenant.js';
+import { tenantKey, isVisitor } from '../demo/tenant.js';
 import { sampleSource } from '../demo/sample-jobs.js';
 
 const MAX_AGE_DAYS = env.discoveryMaxAgeDays;
@@ -115,14 +115,17 @@ export async function discoverJobs() {
   try {
     const profile = await Profile.current();
     if (!profile) throw Object.assign(new Error('Upload a resume first'), { status: 400 });
-    const sources = env.demo ? [sampleSource] : enabledSources(profile.preferences ?? {});
+    const sources = isVisitor() ? [sampleSource] : enabledSources(profile.preferences ?? {});
     if (!sources.length) throw Object.assign(new Error('Turn on at least one place to search in Settings'), { status: 400 });
 
     // Sources that must fetch each job separately only fetch those that could pass the filter.
     const { titles } = searchTerms(profile);
     const prefs = profile.preferences ?? {};
+    const titleFits = (title) => Boolean(title) && (!titles.length || titleRelevance(title, titles) > 0) && !offTrackTitle(title, titles);
     const wanted = ({ title, location }) =>
-      (!titles.length || titleRelevance(title, titles) > 0) && !offTrackTitle(title, titles) && locationFits({ location, workMode: /remote/i.test(location) ? 'remote' : '' }, prefs.locations);
+      titleFits(title) && locationFits({ location, workMode: /remote/i.test(location) ? 'remote' : '' }, prefs.locations);
+
+    wanted.title = titleFits;
 
     const summary = [];
     for (const src of sources) {
@@ -139,7 +142,7 @@ export async function discoverJobs() {
 
       try {
         const jobs = await src.fetchJobs(wanted);
-        row.fetched = jobs.length;
+        row.fetched = jobs.read ?? jobs.length;
         if (jobs.warning) row.warning = jobs.warning;
         for (const job of jobs) {
           if (!job.title || !job.url || irrelevanceReason(job, profile)) continue;

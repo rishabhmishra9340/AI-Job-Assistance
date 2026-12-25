@@ -9,6 +9,7 @@ import { startMatching, getStatus } from '../services/match-runner.service.js';
 import { toClientError } from '../services/claude.service.js';
 import { httpError } from '../utils/errors.js';
 import { env } from '../config/env.js';
+import { isVisitor } from '../demo/tenant.js';
 
 const rx = (s) => new RegExp(String(s).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
 
@@ -89,7 +90,7 @@ async function importAndMatch(raw, res) {
 
 export const importUrl = async (req, res) => importAndMatch(await jobFromUrl(String(req.body?.url ?? '')), res);
 export async function importText(req, res) {
-  if (env.demo) {
+  if (isVisitor()) {
     if (req.body.text.length > 20_000) throw httpError(400, 'That is very long. Paste only the job itself (up to 20,000 characters).');
     if ((await Job.countDocuments()) >= env.demoMaxJobs) throw httpError(429, `The demo holds up to ${env.demoMaxJobs} jobs.`, 'DEMO_LIMIT');
   }

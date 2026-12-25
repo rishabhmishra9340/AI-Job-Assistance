@@ -10,18 +10,18 @@ import WritingSettings from '../components/WritingSettings.jsx';
 const LABEL = { skills: 'Skills', experience: 'experience', title: 'job title', location: 'place and pay' };
 
 function About({ status, onStatus }) {
-  const { demo } = useAppInfo();
+  const { demo, online } = useAppInfo();
   const [error, setError] = useState('');
   const rows = [
     ['How it reads and writes', status.aiMode === 'claude' ? `Claude (${status.claudeModel}). Each use costs money.` : 'With fixed rules. Free: no paid AI is used.'],
     ['How scores are made', Object.entries(status.matchingWeights).map(([k, w]) => `${LABEL[k]} ${Math.round(w * 100)}%`).join(', ')],
     ...(demo ? [] : [
       ['Automatic search', status.discoveryCron ? `On (${status.discoveryCron})${status.autoMatch ? ', with scoring' : ''}` : 'Off'],
-      ['Filling in forms', status.playwrightInstalled ? 'Ready' : 'Not installed'],
+      ['Filling in forms', online ? 'Only on your own computer' : status.playwrightInstalled ? 'Ready' : 'Not installed'],
     ]),
   ];
   return (
-    <Section title="About this app" intro={demo ? undefined : 'Set in the file backend/.env. Restart the app after changing it.'}>
+    <Section title="About this app" intro={demo || online ? undefined : 'Set in the file backend/.env. Restart the app after changing it.'}>
       <dl className="space-y-4">{rows.map(([k, v]) => <div key={k}><dt className="text-sm text-soft">{k}</dt><dd className="font-medium">{v}</dd></div>)}</dl>
       {status.browserOpen && (
         <div className="mt-5"><Button kind="secondary" onClick={() => closeAssistantBrowser().then(() => onStatus({ ...status, browserOpen: false })).catch((e) => setError(e.message))}>Close the form-filling browser</Button></div>
