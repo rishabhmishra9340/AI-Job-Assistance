@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+/* One small palette, used everywhere by name:
+   pine = the app and its main action · sun = "this needs you" · leaf / rust = good / bad news. */
+@theme {
+  --font-sans: "Avenir Next", "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #17251f;
+  --color-soft: #52635b;
+  --color-line: #dbe3de;
+  --color-field: #87978e;
+  --color-page: #f3f6f4;
+  --color-card: #ffffff;
+
+  --color-pine: #0b5d4e;
+  --color-pine-dark: #084a3e;
+  --color-pine-tint: #e3f1ec;
+
+  --color-sun: #f0b429;
+  --color-sun-tint: #fff5da;
+  --color-sun-ink: #6f4a00;
+
+  --color-leaf: #1c7c43;
+  --color-leaf-tint: #e4f5e9;
+  --color-rust: #b3372a;
+  --color-rust-tint: #fcebe8;
+  --color-sky: #1f5f99;
+  --color-sky-tint: #e6f0fa;
+
+  --shadow-card: 0 1px 2px rgb(23 37 31 / 0.05);
+  --shadow-float: 0 12px 40px rgb(23 37 31 / 0.18);
+}
+
+@layer base {
+  body { @apply bg-page text-ink antialiased; }
+  h1, h2, h3 { text-wrap: balance; }
+  button, summary, label[for], select { cursor: pointer; }
+  button:disabled { cursor: not-allowed; }
+  :focus-visible { outline: 3px solid var(--color-sun); outline-offset: 2px; border-radius: 6px; }
+  summary::-webkit-details-marker { display: none; }
+  summary { list-style: none; }
+}
+
+dialog::backdrop { background: rgb(23 37 31 / 0.45); }
+
+@keyframes arrive { from { opacity: 0; transform: translateY(6px); } }
+.arrive { animation: arrive 0.25s ease-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spin { animation: spin 0.8s linear infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .arrive { animation: none; }
+  .spin { animation-duration: 3s; }
+}

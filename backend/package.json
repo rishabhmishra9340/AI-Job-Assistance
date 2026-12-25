@@ -1,0 +1,29 @@
+{
+  "name": "ai-job-assistant-server",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch --env-file=.env src/server.js",
+    "start": "node --env-file=.env src/server.js",
+    "start:hosted": "node src/server.js",
+    "test": "node test/run.mjs",
+    "test:screens": "npm --prefix ../frontend run build && node test/run.mjs screens",
+    "smoke:claude": "node --env-file=.env scripts/claude-smoke-test.mjs"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "latest",
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "jszip": "^3.10.1",
+    "mammoth": "^1.8.0",
+    "mongoose": "^9.13.6",
+    "multer": "^2.5.0",
+    "node-cron": "^4.6.2",
+    "pdf-parse": "^1.1.1",
+    "playwright": "^1.66.1"
+  },
+  "engines": {
+    "node": ">=20.19"
+  }
+}

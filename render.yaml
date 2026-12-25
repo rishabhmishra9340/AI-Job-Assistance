@@ -1,0 +1,23 @@
+# The public demo on Render (free plan). In Render: New > Blueprint, pick this repository,
+# and paste the MongoDB Atlas address when it asks for MONGODB_URI.
+services:
+  - type: web
+    name: job-assistant
+    runtime: node
+    plan: free
+    region: virginia
+    branch: main
+    buildCommand: npm --prefix backend ci && npm --prefix frontend ci --include=dev && npm --prefix frontend run build
+    startCommand: npm --prefix backend run start:hosted
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.6.0
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: DEMO_MODE
+        value: "true"
+      - key: MONGODB_URI
+        sync: false

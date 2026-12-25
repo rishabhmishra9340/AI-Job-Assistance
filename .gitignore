@@ -1,0 +1,19 @@
+# Private: settings, the database (it holds your resume) and the assistant browser's logins
+.env
+.env.*
+!.env.example
+.mongo-data/
+.browser-profile/
+
+# Generated
+node_modules/
+dist/
+.logs/
+*.log
+.DS_Store
+test-results/
+
+# Resumes never belong in the repository
+*.pdf
+*.doc
+*.docx
