@@ -4,6 +4,7 @@ import { useAction } from '../hooks/useAction.js';
 import { Brand, SignOut } from '../layouts/AppLayout.jsx';
 import ResumeUpload from '../components/ResumeUpload.jsx';
 import { input, Field, button } from '../components/form.jsx';
+import Icon from '../components/Icon.jsx';
 import { Button, ErrorNote, Notice, ScoreRing, Chips } from '../components/ui.jsx';
 
 const STEPS = [
@@ -36,6 +37,7 @@ function Example() {
 function SignIn({ onSignedIn, onCancel }) {
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
+  const [shown, setShown] = useState(false);
   const { busy, error, run } = useAction();
   const submit = (e) => { e.preventDefault(); if (!busy) run('sign-in', async () => { await signIn(username, password); onSignedIn(); }); };
   return (
@@ -45,9 +47,12 @@ function SignIn({ onSignedIn, onCancel }) {
       <Field label="Username" className="mb-3">
         <input className={input} type="text" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
       </Field>
-      <Field label="Password">
-        <input className={input} type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
-      </Field>
+      <label htmlFor="password" className="mb-1 block text-sm font-semibold">Password</label>
+      <div className="relative">
+        <input id="password" className={`${input} pr-12`} type={shown ? 'text' : 'password'} autoCapitalize="none" spellCheck={false} name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <button type="button" aria-label={shown ? 'Hide password' : 'Show password'} title={shown ? 'Hide password' : 'Show password'} onClick={() => setShown(!shown)}
+          className="absolute inset-y-0 right-0 grid w-11 place-items-center rounded-lg text-soft hover:text-ink"><Icon name={shown ? 'eyeOff' : 'eye'} size={20} /></button>
+      </div>
       <div className="mt-3 empty:hidden"><ErrorNote>{error}</ErrorNote></div>
       <div className="mt-4 flex gap-2">
         <Button type="submit" busy={!!busy} busyLabel="Signing in…">Sign in</Button>

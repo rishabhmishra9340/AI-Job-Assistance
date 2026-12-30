@@ -16,11 +16,17 @@ for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, hei
     try {
       await button('Sign in').click();
       await page.getByLabel('Username').fill('owner');
-      await page.getByLabel('Password').fill('wrong password');
+      await page.getByLabel('Password', { exact: true }).fill('wrong password');
       await button('Sign in').click();
       await page.getByText('That name or password is not right.').waitFor();
-      await page.getByLabel('Password').fill(PASSWORD);
-      await page.getByLabel('Password').press('Enter');
+      await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+      const typed = page.getByLabel('Password', { exact: true });
+      await button('Show password').click();
+      assert.deepEqual([await typed.getAttribute('type'), await typed.inputValue()], ['text', PASSWORD]);
+      if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${device}-eye.png` });
+      await button('Hide password').click();
+      assert.equal(await typed.getAttribute('type'), 'password');
+      await page.getByLabel('Password', { exact: true }).press('Enter');
       if (device === 'laptop') {
         // A new account has no resume yet: this screen, too, says who you are and lets you leave.
         await page.getByText('Signed in as owner').waitFor();
@@ -29,7 +35,7 @@ for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, hei
         await button('Try the demo').waitFor();
         await button('Sign in').click();
         await page.getByLabel('Username').fill('owner');
-        await page.getByLabel('Password').fill(PASSWORD);
+        await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
         await button('Sign in').click();
         await page.getByText('Signed in as owner').waitFor();
         if (process.env.SHOTS) {
