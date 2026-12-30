@@ -16,6 +16,7 @@ const tailoredResumeSchema = new Schema(
     customFileName: String, // its name, used as-is when it is uploaded to the form
     changes: [String], // what moved, in plain words
     matched: [String], // job skills the resume shows
+    added: [{ _id: false, skill: String, line: String }], // skills the user confirmed, and the skills line each was written on
     missing: [String], // required job skills the resume does not show (added only when the user says they have them)
   },
   { timestamps: true },

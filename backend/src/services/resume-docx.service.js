@@ -241,6 +241,7 @@ const LINES = [
 
 /** Writes each skill at the end of the best skills line, in that line's own look. */
 function addToSkillLines(paras, skills, changes) {
+  const added = [];
   const lines = paras.filter((p) => p.kind === 'p' && p.in === 'skills' && !p.empty && separatorOf(p.text) && !/<w:hyperlink\b/.test(p.xml));
   if (!lines.length) throw httpError(422, `Your resume has no line with a list of skills, so ${skills.map(pretty).join(', ')} could not be added. Add it in Word, then upload the file here.`, 'NO_SKILLS_LINE');
   for (const skill of skills) {
@@ -248,13 +249,15 @@ function addToSkillLines(paras, skills, changes) {
     const fits = LINES.filter(([, names]) => !names || names.includes(skill)).flatMap(([label]) => lines.filter((p) => label.test(labelOf(p))));
     const p = fits[0] ?? lines[0];
     const last = [...p.xml.matchAll(/<w:t(?:\s[^>]*)?>([^<]*)<\/w:t>/g)].filter((m) => m[1].trim()).at(-1);
-    const added = `${last[1].trimEnd()}${separatorOf(p.text)}${encode(pretty(skill))}`;
+    const newText = `${last[1].trimEnd()}${separatorOf(p.text)}${encode(pretty(skill))}`;
     const before = p.text.trimEnd();
-    p.xml = `${p.xml.slice(0, last.index)}<w:t xml:space="preserve">${added}</w:t>${p.xml.slice(last.index + last[0].length)}`;
+    p.xml = `${p.xml.slice(0, last.index)}<w:t xml:space="preserve">${newText}</w:t>${p.xml.slice(last.index + last[0].length)}`;
     p.text = textOf(p.xml);
     if (p.text.trimEnd() !== `${before}${separatorOf(before)}${pretty(skill)}`) throw httpError(500, 'The skill could not be added safely, so nothing was changed. Add it in Word, then upload the file here.', 'TAILOR_CHECK_FAILED');
     changes.push(`Added ${pretty(skill)} to your skills, because you said you have it`);
+    added.push({ skill: pretty(skill), line: labelOf(p).trim() });
   }
+  return added;
 }
 
 /** Project blocks (title line + its bullets). Moved as whole blocks only when all blocks share one layout. */
@@ -301,7 +304,7 @@ function ownerName(line) {
 /**
  * `iHave`: skills the user says they have; the ones this job requires and the resume doesn't show are added.
  * `reorder: false` leaves the order alone (for a file the user edited themselves).
- * @returns {{ buffer: Buffer, changes: string[], matched: string[], missing: string[] }}
+ * @returns {{ buffer: Buffer, changes: string[], added: { skill: string, line: string }[], matched: string[], missing: string[] }}
  */
 export async function tailorDocx(fileBuffer, { job, analysis, iHave = [], reorder = true }) {
   let zip;
@@ -323,7 +326,7 @@ export async function tailorDocx(fileBuffer, { job, analysis, iHave = [], reorde
 
   const own = new Set(iHave.map(pretty));
   const toAdd = missingFrom(paras.map((p) => p.text ?? textOf(p.xml)).join('\n'), keywords).filter((k) => own.has(pretty(k)));
-  if (toAdd.length) addToSkillLines(paras, toAdd, changes);
+  const added = toAdd.length ? addToSkillLines(paras, toAdd, changes) : [];
 
   // Section ranges.
   const ranges = [];
@@ -367,7 +370,7 @@ export async function tailorDocx(fileBuffer, { job, analysis, iHave = [], reorde
   const buffer = await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', mimeType: DOCX_MIME });
 
   const resumeText = paras.map((p) => p.text ?? textOf(p.xml)).join('\n');
-  return { buffer, changes, ...skillGaps(resumeText, keywords) };
+  return { buffer, changes, added, ...skillGaps(resumeText, keywords) };
 }
 
 /** Required skills the text doesn't show. */

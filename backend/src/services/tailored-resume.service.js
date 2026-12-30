@@ -38,12 +38,24 @@ async function refreshGaps(app, doc) {
   }
 }
 
+/** Before a file is made: what the normal resume shows and misses for this job. */
+async function normalGaps(app, profile) {
+  const job = await Job.findById(app.job);
+  if (!profile?.resume?.text || !(job?.description?.length >= 100)) return {};
+  try {
+    return gapsForText(profile.resume.text, { job, analysis: await ensureJobAnalysis(job) });
+  } catch (err) {
+    console.warn(`[resume] could not compare the resume with the job: ${err.message}`);
+    return {};
+  }
+}
+
 /** What the screens show about an application's tailored file (never the file itself). */
 export async function tailoredInfo(app, profile) {
   const doc = await TailoredResume.findOne({ application: app._id }).select('+pdf +docx').lean();
   const base = { canMake: isDocx(profile?.resume), pdfAvailable: Boolean(pdfConverter()) };
   if (!base.canMake) base.reason = 'To keep your design exactly, upload the Word (.docx) version of your resume on the Resume page.';
-  if (!doc) return { ...base, exists: false };
+  if (!doc) return { ...base, exists: false, ...(await normalGaps(app, profile)) };
   await refreshGaps(app, doc);
   return {
     ...base,
@@ -55,6 +67,7 @@ export async function tailoredInfo(app, profile) {
     changes: doc.changes,
     matched: doc.matched,
     missing: doc.missing,
+    added: (doc.added ?? []).filter((a) => doc.matched.includes(a.skill)),
     hasPdf: Boolean(doc.pdf?.length),
     hasDocx: Boolean(doc.docx?.length),
     madeAt: doc.updatedAt,
@@ -101,6 +114,7 @@ export async function makeTailoredResume(appId, haveSkills = []) {
         docx: result.buffer,
         ...(pdf ? { pdf } : {}),
         changes: result.changes.length ? result.changes : ['Already in the best order for this job: nothing moved.'],
+        added: [...(edited?.added ?? []).map(({ skill, line }) => ({ skill, line })), ...result.added],
         matched: result.matched,
         missing: result.missing,
       },
@@ -175,6 +189,7 @@ export async function uploadEditedResume(appId, file) {
         customFileName: name,
         ...(isPdf ? { pdf: file.buffer } : { docx: file.buffer }),
         changes: ['Your own edited file, uploaded for this job only. Your profile resume is unchanged.'],
+        added: [],
         matched: gaps.matched,
         missing: gaps.missing,
       },

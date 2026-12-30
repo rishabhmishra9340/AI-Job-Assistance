@@ -81,6 +81,8 @@ test('a missing skill is added only after you say you have it, and is remembered
   const { extractResumeText } = await import('../src/services/resume.service.js');
   const read = async (buffer) => extractResumeText({ buffer, originalname: 'resume.docx' });
 
+  const before = (await call('GET', path)).data;
+  assert.deepEqual([before.exists, [...before.missing].sort()], [false, ['Java', 'Kubernetes']]);
   const made = (await call('POST', path)).data;
   assert.deepEqual([...made.missing].sort(), ['Java', 'Kubernetes']);
   assert.ok(made.matched.includes('REST API'));
@@ -89,6 +91,7 @@ test('a missing skill is added only after you say you have it, and is remembered
 
   const added = (await call('POST', path, { haveSkills: ['Java'] })).data;
   assert.deepEqual(added.missing, ['Kubernetes']);
+  assert.deepEqual(added.added, [{ skill: 'Java', line: 'Languages' }]);
   assert.match(await read(await file()), /Languages: [^\n]*\bJava\b/);
 
   // Your own edited file: the skill goes into it, and it stays your file.
@@ -100,6 +103,7 @@ test('a missing skill is added only after you say you have it, and is remembered
   assert.deepEqual((await call('GET', path)).data.missing, ['Kubernetes']);
   const own = (await call('POST', path, { haveSkills: ['Kubernetes'] })).data;
   assert.deepEqual([own.custom, own.fileName, own.missing], [true, 'mine.docx', []]);
+  assert.deepEqual(own.added, [{ skill: 'Kubernetes', line: 'Tools' }]);
   assert.match(await read(await file()), /Tools: [^\n]*Kubernetes/);
 
   // A new resume keeps what you confirmed, unless you took it off your profile.
@@ -120,4 +124,13 @@ test('"REST" is the technology only in capitals', async () => {
   assert.ok(skillTools.skillsIn('GraphQL | REST | SQL').includes('rest api'));
   assert.ok(skillTools.skillsIn('Built REST APIs').includes('rest api'));
   assert.ok(!skillTools.skillsIn('and the rest of the team').includes('rest api'));
+});
+
+test('"AWS Lambda" in a job is the "Lambda" in a resume, and "LLMs" is one skill', async () => {
+  const { gapsForText } = await import('../src/services/resume-docx.service.js');
+  const job = { description: 'Build services on AWS Lambda and work with LLMs.', requiredSkills: ['AWS Lambda', 'LLMs'] };
+  const gaps = (text) => gapsForText(text, { job, analysis: { requiredSkills: ['AWS Lambda', 'LLMs'] } });
+  assert.deepEqual(gaps('AWS & Cloud: Lambda | S3').missing, ['LLMs']);
+  assert.deepEqual(gaps('Cloud: S3').missing, ['AWS Lambda', 'LLMs']);
+  assert.deepEqual(gaps('Cloud: AWS Lambda | LLM').missing, []);
 });

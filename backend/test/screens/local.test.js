@@ -1,5 +1,6 @@
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import mongoose from 'mongoose';
 import { startApp, JOB_TEXT } from '../helpers.js';
 import { open } from './browser.js';
 
@@ -11,6 +12,8 @@ test('your own copy: from an empty app to a prepared application', async () => {
   const { samplePerson } = await import('../../src/demo/sample-person.js');
   const { resume } = await samplePerson();
   const { page, button, go, clean, close } = await open(app.base);
+  const paper = await page.context().newPage(); // to print a PDF resume
+  await paper.setContent('<h1>Riya Demo</h1><p>Full Stack Developer, 4 years of experience</p><h2>Skills</h2><p>React, Node.js, PostgreSQL</p>');
   try {
     await page.getByRole('heading', { name: 'Add your resume' }).waitFor();
     assert.equal(await button('Try the demo').count(), 0);
@@ -44,14 +47,41 @@ test('your own copy: from an empty app to a prepared application', async () => {
     await button('Write a first draft').click();
     await page.getByLabel('Your letter').waitFor();
     assert.match(await page.getByLabel('Your letter').inputValue(), /Test Harbour/);
-    await button('Make a version for this job').click();
-    await button('Add Java').click();
-    await page.getByText('Do you know Java?').waitFor();
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-ask.png` });
-    await button('Yes, add Java').click();
-    await button('Add Java').waitFor({ state: 'detached' });
-    await page.getByText('Nothing is missing').waitFor();
-    if (process.env.SHOT) await page.screenshot({ path: `${process.env.SHOT}-done.png`, fullPage: true });
+    // What is missing shows before any file is made. Nothing is added until a skill is ticked.
+    const card = page.locator('section', { has: page.getByRole('heading', { name: 'Resume for this job' }) });
+    const shot = (name) => process.env.SHOTS && card.screenshot({ path: `${process.env.SHOTS}/tailor-${name}.png` });
+    const addJava = async () => {
+      assert.equal(await button('Add to my resume').isDisabled(), true);
+      await card.getByText('Java', { exact: true }).click();
+      await shot('pick');
+      await button('Add Java to my resume').click();
+      await card.getByText('Java is now in this resume').waitFor();
+      await card.getByText('at the end of the Languages line').waitFor();
+      assert.equal(await card.getByText('Missing: tick').count(), 0);
+    };
+    await addJava();
+    await page.getByText('press "Write it again" to use it there too').waitFor();
+    await shot('added');
+    await page.setViewportSize({ width: 375, height: 812 });
+    await shot('added-phone');
+    await page.setViewportSize({ width: 1280, height: 850 });
+
+    // A PDF cannot be changed: the card says so and offers the Word resume instead.
+    const pdf = await paper.pdf();
+    await card.locator('input[type=file]').setInputFiles({ name: 'mine.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await card.getByText('To add a missing skill, use a Word file').waitFor();
+    await shot('pdf-with-word-profile');
+    await button('Use my Word resume').click();
+    await button('Replace it').click();
+    await card.getByText('Java is now in this resume').waitFor();
+
+    // Only a PDF anywhere: upload a Word file right there, then tick.
+    await mongoose.model('Profile').updateOne({}, { 'resume.fileName': 'mine.pdf', 'resume.mimeType': 'application/pdf' });
+    await card.locator('input[type=file]').setInputFiles({ name: 'mine.pdf', mimeType: 'application/pdf', buffer: pdf });
+    await card.getByText('Upload Word file').waitFor();
+    await shot('pdf-only');
+    await card.locator('input[accept=".docx"]').setInputFiles({ name: resume.fileName, mimeType: resume.mimeType, buffer: resume.file });
+    await addJava();
     clean();
   } finally { await close(); }
 });

@@ -52,6 +52,11 @@ function Write({ app, locked, onSaved, onNext }) {
   useLeaveGuard(dirty, askToLeave);
   useEffect(() => { if (hasPackage) getTailoredFile(app._id).then(setFile).catch(() => setFile(null)); }, [app._id, hasPackage]);
 
+  // Skills added to the resume after the letter was written are not "missing from your profile" any more.
+  const isAdded = (skill) => file?.added?.some((a) => a.skill === skill);
+  const gaps = (pkg?.gaps ?? []).filter((s) => !isAdded(s));
+  const newlyAdded = (pkg?.gaps ?? []).filter(isAdded);
+
   const edit = (fn) => {
     setDraft((d) => { const next = structuredClone(d); fn(next); return next; });
     setDirty(true);
@@ -120,7 +125,8 @@ function Write({ app, locked, onSaved, onNext }) {
 
       <Section title="Cover letter" intro={locked ? undefined : 'Read it and change what you like. It is written only from your profile.'}>
         <Field label="Your letter"><textarea className={input} rows={15} disabled={locked} value={draft.coverLetter ?? ''} onChange={(e) => edit((d) => { d.coverLetter = e.target.value; })} /></Field>
-        {pkg.gaps?.length > 0 && <div className="mt-4"><p className="mb-1.5 text-sm text-soft">The job also asks for these. They are not in your profile, so the letter does not mention them:</p><Chips items={pkg.gaps} tone="bg-rust-tint text-rust" /></div>}
+        {gaps.length > 0 && <div className="mt-4"><p className="mb-1.5 text-sm text-soft">The job also asks for these. They are not in your profile, so the letter does not mention them:</p><Chips items={gaps} tone="bg-rust-tint text-rust" /></div>}
+        {!locked && newlyAdded.length > 0 && <p className="mt-4 text-sm text-soft">You added <b className="text-ink">{newlyAdded.join(', ')}</b> to your resume. The letter was written before that: press "Write it again" to use it there too.</p>}
       </Section>
 
       <Section title="Resume for this job">

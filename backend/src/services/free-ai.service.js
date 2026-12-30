@@ -24,6 +24,7 @@ const ALIASES = {
   mongo: 'mongodb', expressjs: 'express', 'express.js': 'express', restful: 'rest api', 'rest apis': 'rest api', rest: 'rest api',
   'amazon web services': 'aws', 'google cloud': 'gcp', 'nest.js': 'nestjs', 'angularjs': 'angular', 'tailwindcss': 'tailwind',
   'tailwind css': 'tailwind', html5: 'html', css3: 'css', 'ci cd': 'ci/cd', 'spring-boot': 'spring boot', 'c sharp': 'c#',
+  'aws lambda': 'lambda', llms: 'llm',
 };
 const canon = (s) => {
   const k = String(s ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
