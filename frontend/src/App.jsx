@@ -69,6 +69,8 @@ export default function App() {
 
   const started = (d) => { setEnded(''); setDemo(d); navigate('/'); load(); };
 
+  const left = () => { setProfile(null); setDemo((d) => ({ ...d, active: false, owner: false })); };
+
   let body;
   if (loading) body = <div className="grid min-h-screen place-items-center"><Loading /></div>;
   else if (error) {
@@ -78,10 +80,10 @@ export default function App() {
       </div>
     );
   } else if (demo?.enabled && !demo.active && !demo.owner) body = <WelcomePage demo={demo} ended={ended} onStarted={started} onSignedIn={() => { setEnded(''); navigate('/'); load(); }} />;
-  else if (!profile) body = <WelcomePage onProfile={(p) => { setProfile(p); navigate('/profile'); }} />;
+  else if (!profile) body = <WelcomePage account={demo?.owner ? demo.account : ''} onLeft={left} onProfile={(p) => { setProfile(p); navigate('/profile'); }} />;
   else {
     body = (
-      <AppLayout path={path} demo={demo} onLeft={() => { setProfile(null); setDemo((d) => ({ ...d, active: false, owner: false })); }}>
+      <AppLayout path={path} demo={demo} onLeft={left}>
         <Page parts={parts} profile={profile} onProfile={setProfile} />
       </AppLayout>
     );

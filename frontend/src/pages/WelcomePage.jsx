@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { startDemo, signIn } from '../services/api.js';
 import { useAction } from '../hooks/useAction.js';
-import { Brand } from '../layouts/AppLayout.jsx';
+import { Brand, SignOut } from '../layouts/AppLayout.jsx';
 import ResumeUpload from '../components/ResumeUpload.jsx';
 import { input, Field, button } from '../components/form.jsx';
 import { Button, ErrorNote, Notice, ScoreRing, Chips } from '../components/ui.jsx';
@@ -57,14 +57,15 @@ function SignIn({ onSignedIn, onCancel }) {
   );
 }
 
-/** First screen: starts the public demo, or (your own copy) asks for your resume. */
-export default function WelcomePage({ demo, ended, onStarted, onSignedIn, onProfile }) {
+/** First screen: starts the public demo, or asks for your resume (your own copy, or a new account on the site). */
+export default function WelcomePage({ demo, ended, account, onStarted, onSignedIn, onLeft, onProfile }) {
   const [signing, setSigning] = useState(ended === 'owner');
   const { busy, error, run } = useAction();
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6">
       <header className="flex min-h-11 items-center justify-between">
         <Brand />
+        {account && <div className="flex min-w-0 items-center gap-1"><p className="min-w-0 truncate text-sm text-soft"><span className="max-sm:sr-only">Signed in as </span><b>{account}</b></p><SignOut onLeft={onLeft} /></div>}
         {demo?.canSignIn && !signing && <button type="button" className={button.quiet} onClick={() => setSigning(true)}>Sign in</button>}
       </header>
       {signing ? (
@@ -76,7 +77,7 @@ export default function WelcomePage({ demo, ended, onStarted, onSignedIn, onProf
       <main className="pb-16">
         <div className="grid items-center gap-10 py-10 lg:grid-cols-[1.1fr_1fr] lg:gap-16 lg:py-16">
           <div>
-            <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">Know which jobs fit you, and why.</h1>
+            <h1 className="text-4xl font-bold leading-[1.1] tracking-tight sm:text-5xl">{account ? `Welcome, ${account}. Start with your resume.` : 'Know which jobs fit you, and why.'}</h1>
             <p className="mt-5 max-w-xl text-lg text-soft">
               Job Assistant compares jobs with your resume, explains every score, and drafts an honest application for the ones you like. You always send it yourself.
             </p>

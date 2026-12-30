@@ -22,6 +22,23 @@ for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, hei
       await page.getByLabel('Password').fill(PASSWORD);
       await page.getByLabel('Password').press('Enter');
       if (device === 'laptop') {
+        // A new account has no resume yet: this screen, too, says who you are and lets you leave.
+        await page.getByText('Signed in as owner').waitFor();
+        assert.equal(await page.getByText('is not sent anywhere').count(), 0, 'not true on the site');
+        await button('Sign out').click();
+        await button('Try the demo').waitFor();
+        await button('Sign in').click();
+        await page.getByLabel('Username').fill('owner');
+        await page.getByLabel('Password').fill(PASSWORD);
+        await button('Sign in').click();
+        await page.getByText('Signed in as owner').waitFor();
+        if (process.env.SHOTS) {
+          await page.screenshot({ path: `${process.env.SHOTS}/new-account.png` });
+          await page.setViewportSize({ width: 375, height: 812 });
+          assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+          await page.screenshot({ path: `${process.env.SHOTS}/new-account-phone.png` });
+          await page.setViewportSize({ width: 1280, height: 850 });
+        }
         await page.locator('input[type=file]').setInputFiles({ name: 'Mine.docx', mimeType: resume.mimeType, buffer: resume.file });
         await button('Read my resume').click();
         await page.getByRole('heading', { name: 'My profile' }).waitFor();

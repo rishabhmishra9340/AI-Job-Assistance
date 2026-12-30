@@ -2,11 +2,13 @@ import { useRef, useState } from 'react';
 import { uploadResume } from '../services/api.js';
 import { Button, ErrorNote } from './ui.jsx';
 import Icon from './Icon.jsx';
+import { useAppInfo } from '../hooks/useAppInfo.js';
 import { useAction } from '../hooks/useAction.js';
 
 const MAX_BYTES = 5 * 1024 * 1024;
 
 export default function ResumeUpload({ currentFile, onUploaded }) {
+  const { online } = useAppInfo();
   const inputRef = useRef(null);
   const [file, setFile] = useState(null);
   const [dragging, setDragging] = useState(false);
@@ -32,7 +34,7 @@ export default function ResumeUpload({ currentFile, onUploaded }) {
       <p className="mt-1 text-soft">
         {currentFile
           ? <>Now using <b className="break-all text-ink">{currentFile}</b>. A new file replaces the details below, but keeps your job preferences.</>
-          : 'It is read on this computer and is not sent anywhere.'}
+          : online ? 'It is saved in your account on this site, together with what is read from it. Whoever runs the site can access it.' : 'It is read on this computer and is not sent anywhere.'}
       </p>
       <label onDragOver={(e) => { e.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}
         onDrop={(e) => { e.preventDefault(); setDragging(false); pick(e.dataTransfer.files[0]); }}
