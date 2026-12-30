@@ -81,7 +81,9 @@ Settings: `DEMO_MODE=true`, `HOST=0.0.0.0`, `MONGODB_URI`, and the site's own na
 
 ### Your own account on the same site
 
-Set `OWNER_PASSWORD` (at least 12 characters) and a **Sign in** button appears. Behind it is your own data, with resume upload and real job search on. It never expires, and demo visitors cannot reach it. Five wrong passwords from one address pause signing in for 15 minutes, and changing the password signs out every device.
+Set `OWNER_PASSWORD` (at least 12 characters) and a **Sign in** button appears. Your username is `owner`. Behind it is your own data, with resume upload and real job search on. It never expires, and demo visitors cannot reach it. Five wrong passwords from one address pause signing in for 15 minutes, and changing the password signs out every device.
+
+**Accounts for friends:** set `FRIEND_ACCOUNTS` to `name:password` pairs with commas between them, like `amit:long-password,neha:another-long-one` (at least 12 characters each). Each friend signs in with that name, uploads their own resume and sees only their own data. Changing a password or taking a name out signs that person out; their data stays in the database, and comes back if you add the name again. Whoever runs the database can read what is in it, so tell your friends that.
 
 To move the data from your computer to the site, keep the app running and run `npm run go-online` in `backend/`. Your computer and the site then share the same data. Forms are still filled in only from your computer.
 

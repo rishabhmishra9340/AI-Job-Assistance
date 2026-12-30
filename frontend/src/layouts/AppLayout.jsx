@@ -95,7 +95,7 @@ export default function AppLayout({ path, children, demo, onLeft }) {
                 );
               })}
             </nav>
-            {demo?.owner && <SignOut onLeft={onLeft} className="mt-6" />}
+            {demo?.owner && <div className="mt-6">{demo.account && <p className="break-words px-3 text-sm text-soft">Signed in as <b>{demo.account}</b></p>}<SignOut onLeft={onLeft} /></div>}
           </div>
         </aside>
         <div className="flex min-w-0 flex-1 flex-col">

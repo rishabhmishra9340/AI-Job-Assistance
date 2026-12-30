@@ -15,9 +15,10 @@ for (const [device, size] of [['laptop', undefined], ['phone', { width: 375, hei
     const { page, button, go, problems, close } = await open(app.base, size);
     try {
       await button('Sign in').click();
+      await page.getByLabel('Username').fill('owner');
       await page.getByLabel('Password').fill('wrong password');
       await button('Sign in').click();
-      await page.getByText('That password is not right.').waitFor();
+      await page.getByText('That name or password is not right.').waitFor();
       await page.getByLabel('Password').fill(PASSWORD);
       await page.getByLabel('Password').press('Enter');
       if (device === 'laptop') {

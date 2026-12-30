@@ -23,3 +23,5 @@ services:
         sync: false
       - key: OWNER_PASSWORD # optional: lets you sign in to your own data, at least 12 characters
         sync: false
+      - key: FRIEND_ACCOUNTS # optional: accounts for friends, like amit:long-password,neha:another-long-one
+        sync: false

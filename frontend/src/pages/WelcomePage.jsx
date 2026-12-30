@@ -32,18 +32,21 @@ function Example() {
   );
 }
 
-/** For the one person whose real data is on this site. */
+/** For the people who have an account here: the owner and friends. */
 function SignIn({ onSignedIn, onCancel }) {
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const { busy, error, run } = useAction();
-  const submit = (e) => { e.preventDefault(); if (!busy) run('sign-in', async () => { await signIn(password); onSignedIn(); }); };
+  const submit = (e) => { e.preventDefault(); if (!busy) run('sign-in', async () => { await signIn(username, password); onSignedIn(); }); };
   return (
     <form onSubmit={submit} className="arrive mx-auto mt-12 max-w-sm rounded-2xl border border-line bg-card p-6 shadow-card">
       <h1 className="text-xl font-bold">Sign in</h1>
-      <p className="mb-4 mt-1 text-soft">For the owner of this site. Everyone else can use the demo.</p>
-      <input type="text" name="username" autoComplete="username" value="owner" readOnly hidden />
+      <p className="mb-4 mt-1 text-soft">For people who were given an account. Everyone else can use the demo.</p>
+      <Field label="Username" className="mb-3">
+        <input className={input} type="text" name="username" autoComplete="username" autoCapitalize="none" spellCheck={false} autoFocus required value={username} onChange={(e) => setUsername(e.target.value)} />
+      </Field>
       <Field label="Password">
-        <input className={input} type="password" name="password" autoComplete="current-password" autoFocus required value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input className={input} type="password" name="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} />
       </Field>
       <div className="mt-3 empty:hidden"><ErrorNote>{error}</ErrorNote></div>
       <div className="mt-4 flex gap-2">

@@ -27,8 +27,8 @@ export const getDemo = () => request('/demo');
 export const startDemo = () => request('/demo', { method: 'POST' });
 export const leaveDemo = () => request('/demo', { method: 'DELETE' });
 
-// The owner's own account on the public site
-export const signIn = (password) => request('/session', json('POST', { password }));
+// Accounts on the public site: the owner's and friends'
+export const signIn = (username, password) => request('/session', json('POST', { username, password }));
 export const signOut = () => request('/session', { method: 'DELETE' });
 
 export const getProfile = () => request('/profile');

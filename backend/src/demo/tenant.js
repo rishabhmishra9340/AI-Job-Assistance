@@ -2,7 +2,7 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { env } from '../config/env.js';
 
 /*
- * Keeps people apart in the public site's database: every demo visitor, and the owner. Every document carries the
+ * Keeps people apart in the public site's database: every demo visitor, the owner, and each friend. Every document carries the
  * `tenant` it belongs to, and this plugin adds that tenant to every read, change and delete.
  *
  * The rule is "closed by default": a query with no visitor attached throws, instead of touching everyone's data.
@@ -13,8 +13,10 @@ const context = new AsyncLocalStorage();
 const shared = env.demo || env.onlineData; // the database holds more than one person's data
 
 export const OWNER = { tenant: 'owner' }; // no expiresAt: never deleted by itself
+export const friendTenant = (name) => ({ tenant: `friend:${name}` }); // the same; a visitor's tenant is a random id
+const isAccount = (tenant) => tenant === OWNER.tenant || String(tenant).startsWith('friend:');
 
-/** Runs `fn` as this visitor ({ tenant, expiresAt }) or as OWNER. */
+/** Runs `fn` as this visitor ({ tenant, expiresAt }), or as someone with an account. */
 export const runAsTenant = (visitor, fn) => context.run(visitor, fn);
 
 function current() {
@@ -26,8 +28,8 @@ function current() {
 /** For in-memory state that must not be shared between visitors. */
 export const tenantKey = () => (shared ? current().tenant : 'local');
 
-/** True for a demo visitor: sample data and limits apply. False for the owner, and on your own computer. */
-export const isVisitor = () => env.demo && current().tenant !== OWNER.tenant;
+/** True for a demo visitor: sample data and limits apply. False for the owner and friends, and on your own computer. */
+export const isVisitor = () => env.demo && !isAccount(current().tenant);
 
 const UNSUPPORTED = ['estimatedDocumentCount', 'bulkWrite', 'insertMany'];
 
@@ -35,7 +37,7 @@ export function tenantPlugin(schema) {
   if (!shared) return;
   schema.add({
     tenant: { type: String, required: true, immutable: true, index: true },
-    expiresAt: { type: Date, required() { return this.tenant !== OWNER.tenant; }, immutable: true },
+    expiresAt: { type: Date, required() { return !isAccount(this.tenant); }, immutable: true },
   });
   schema.index({ expiresAt: 1 }, { expireAfterSeconds: 0 }); // MongoDB deletes the visitor's data by itself
 

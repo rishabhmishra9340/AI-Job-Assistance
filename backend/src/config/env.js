@@ -13,8 +13,21 @@ const publicHost = (process.env.RENDER_EXTERNAL_HOSTNAME || '').toLowerCase();
 const ownerPassword = process.env.OWNER_PASSWORD || '';
 if (demo && ownerPassword && ownerPassword.length < 12) throw new Error('OWNER_PASSWORD must have at least 12 characters');
 
+// Friends with an account of their own: "amit:his-long-password, neha:her-long-password".
+// Mistakes stop the start with a message that names the account but never shows a password.
+const friends = !demo ? [] : (process.env.FRIEND_ACCOUNTS || '').split(/[,\n]/).map((s) => s.trim()).filter(Boolean).map((entry, i, all) => {
+  const colon = entry.indexOf(':');
+  const name = entry.slice(0, colon).trim().toLowerCase();
+  const password = entry.slice(colon + 1).trim();
+  if (colon < 1 || !/^[a-z0-9_-]{2,30}$/.test(name)) throw new Error(`FRIEND_ACCOUNTS: entry ${i + 1} must look like name:password, with only letters, numbers, - and _ in the name, and no comma in the password`);
+  if (name === 'owner' || all.slice(0, i).some((e) => e.split(':')[0].trim().toLowerCase() === name)) throw new Error(`FRIEND_ACCOUNTS: the name "${name}" is already taken`);
+  if (password.length < 12) throw new Error(`FRIEND_ACCOUNTS: the password of "${name}" must have at least 12 characters`);
+  return { name, password };
+});
+
 export const env = {
   demo,
+  friends,
   ownerPassword,
   // This computer, but with the owner's data on the public site's database (see scripts/go-online.mjs).
   onlineData: !demo && process.env.ONLINE_DATA === 'true',

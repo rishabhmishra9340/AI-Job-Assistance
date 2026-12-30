@@ -4,10 +4,11 @@ import mongoose from 'mongoose';
 import { startApp, JOB_TEXT } from './helpers.js';
 
 const PASSWORD = 'correct-horse-battery';
+const FRIEND = 'same:password-for-both';
 let app;
 let owner;
 before(async () => {
-  app = await startApp('owner', { DEMO_MODE: 'true', OWNER_PASSWORD: PASSWORD, DEMO_MAX_CHANGES: '3' });
+  app = await startApp('owner', { DEMO_MODE: 'true', OWNER_PASSWORD: PASSWORD, FRIEND_ACCOUNTS: `Amit:${FRIEND}, neha:${FRIEND}`, DEMO_MAX_CHANGES: '3' });
   owner = await import('../src/demo/owner.js');
 });
 after(() => app.stop());
@@ -16,9 +17,9 @@ beforeEach(async () => {
   for (const c of await mongoose.connection.db.collections()) await c.deleteMany({});
 });
 
-async function signedIn() {
+async function signedIn(username, password = PASSWORD) {
   const call = app.browser();
-  const r = await call('POST', '/session', { password: PASSWORD });
+  const r = await call('POST', '/session', { username, password });
   assert.equal(r.status, 201);
   return call;
 }
@@ -99,4 +100,49 @@ test('a demo visitor and the owner never reach each other', async () => {
   await visitor('DELETE', '/demo');
   assert.equal((await mine('GET', '/profile')).data.fullName, 'The Owner');
   assert.equal((await mine('GET', '/jobs')).data.jobs.length, 1);
+});
+
+test('friends have accounts of their own, and nobody sees anybody else', async () => {
+  for (const body of [{ username: 'amit', password: PASSWORD }, { username: 'owner', password: FRIEND }, { username: 'nobody', password: FRIEND }, { username: { $ne: '' }, password: FRIEND }]) {
+    assert.equal((await app.browser()('POST', '/session', body)).status, 401);
+  }
+  owner.resetSignInLimits();
+  // Amit and Neha even have the same password.
+  const people = [await signedIn(), await signedIn('amit', FRIEND), await signedIn(' Neha ', FRIEND)];
+  const [mine, amit, neha] = people;
+  assert.deepEqual(await Promise.all(people.map(async (p) => (await p('GET', '/demo')).data.account)), ['owner', 'amit', 'neha']);
+  await withResume(mine);
+  assert.equal((await amit('GET', '/profile')).data, null, 'starts empty');
+  await withResume(amit);
+  await amit('PUT', '/profile', { fullName: 'Amit' });
+  const job = (await amit('POST', '/jobs/import-text', { text: JOB_TEXT })).data.job._id;
+  const contact = (await amit('POST', `/outreach/jobs/${job}/contacts`, { name: 'Private Person' })).data._id;
+
+  for (const other of [mine, neha]) {
+    assert.equal((await other('GET', '/jobs')).data.jobs.length, 0);
+    assert.equal((await other('GET', `/jobs/${job}`)).status, 404);
+    assert.equal((await other('DELETE', `/outreach/contacts/${contact}`)).status, 404);
+  }
+  assert.equal((await neha('GET', '/profile')).data, null);
+  assert.equal((await mine('GET', '/profile')).data.fullName, 'The Owner');
+  for (let i = 0; i < 5; i++) assert.equal((await amit('PUT', '/profile', { location: `City ${i}` })).status, 200, 'no demo limits');
+  for (const name of ['profiles', 'jobs', 'contacts']) {
+    const docs = await mongoose.connection.db.collection(name).find({ tenant: 'friend:amit' }).toArray();
+    assert.ok(docs.length && docs.every((d) => !('expiresAt' in d)), `${name} stays`);
+  }
+  await amit('DELETE', '/session');
+  assert.equal((await amit('GET', '/profile')).status, 401);
+  assert.equal((await neha('GET', '/profile')).status, 200, 'signing out touches only your own session');
+});
+
+test('a mistake in FRIEND_ACCOUNTS stops the start, without showing a password', async () => {
+  const { spawnSync } = await import('node:child_process');
+  const start = (value) => spawnSync(process.execPath, ['-e', "import('./src/config/env.js')"], { cwd: new URL('..', import.meta.url), env: { ...process.env, DEMO_MODE: 'true', FRIEND_ACCOUNTS: value }, encoding: 'utf8' });
+  assert.equal(start('').status, 0);
+  for (const value of ['amit:short-pw', 'just-a-secret-text', 'owner:secret-long-password', 'amit:secret-long-password,amit:secret-long-password']) {
+    const { status, stderr } = start(value);
+    assert.notEqual(status, 0, value);
+    assert.match(stderr, /Error: FRIEND_ACCOUNTS:/);
+    assert.doesNotMatch(stderr, /short-pw|secret-text|secret-long/);
+  }
 });

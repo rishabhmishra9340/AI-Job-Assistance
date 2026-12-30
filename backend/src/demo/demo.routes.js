@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
 import DemoVisitor from './DemoVisitor.js';
-import { runAsTenant, OWNER } from './tenant.js';
-import { isOwner, ownerSignInOn } from './owner.js';
+import { runAsTenant } from './tenant.js';
+import { signedInAs, signInOn } from './owner.js';
 import { seedVisitor, removeVisitorData } from './seed.js';
 import { env } from '../config/env.js';
 import { asyncHandler, httpError } from '../utils/errors.js';
@@ -77,9 +77,10 @@ export const demoRoutes = Router();
 
 demoRoutes.get('/', asyncHandler(async (req, res) => {
   if (!env.demo) return res.json({ enabled: false });
-  const owner = await isOwner(req);
+  const account = await signedInAs(req);
+  const owner = Boolean(account); // has an account here: the owner or a friend
   const visitor = owner ? null : await findVisitor(readCookie(req));
-  res.json({ enabled: true, active: Boolean(visitor), expiresAt: visitor?.expiresAt ?? null, minutes: env.demoMinutes, owner, canSignIn: ownerSignInOn() });
+  res.json({ enabled: true, active: Boolean(visitor), expiresAt: visitor?.expiresAt ?? null, minutes: env.demoMinutes, owner, ...(account && { account: account.name }), canSignIn: signInOn() });
 }));
 
 if (env.demo) {
@@ -117,10 +118,11 @@ if (env.demo) {
   }));
 }
 
-/** In front of every other API route: finds the owner or the visitor, checks the action, and runs it as that person. */
+/** In front of every other API route: finds the account or the visitor, checks the action, and runs it as that person. */
 export const demoGate = asyncHandler(async (req, _res, next) => {
   if (!env.demo) return next();
-  if (await isOwner(req)) return runAsTenant(OWNER, next);
+  const account = await signedInAs(req);
+  if (account) return runAsTenant(account.person, next);
   const visitor = await findVisitor(readCookie(req));
   if (!visitor) throw httpError(401, 'Your demo has ended. Start a new one to continue.', 'DEMO_ENDED');
   if (!isAllowed(req.method, req.path)) throw httpError(403, 'This is turned off in the demo. It works in the full version.', 'DEMO_OFF');
