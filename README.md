@@ -12,6 +12,7 @@ Finds jobs that fit your resume, explains how well each one fits, and helps you 
 4. **Prepares the application**: a cover letter, answers to common questions, and a version of your resume with the parts this job asks for placed first.
 5. **Shows you everything to check.** Nothing can be approved while a question is unanswered.
 6. **Keeps track** of what you sent and what happened next.
+7. **Helps you write to people** at the company: four good jobs a day, up to four people at each, a short message made from your profile, and a reminder when it is time to follow up.
 
 ## Start it
 
@@ -56,6 +57,7 @@ Both need MongoDB's `mongod` program on this computer, or the address of an empt
 
 - **Nothing is made up.** Letters and resume versions only use what is in your profile. What the app does not know, it asks you. A missing skill is added to a resume only after you say you have it.
 - **It never submits.** On Greenhouse, Lever and Ashby forms it can fill in the empty text boxes and attach your resume in a visible browser window. You check the form and submit it.
+- **It never sends a message.** Outreach messages open in Gmail, already filled in, and you press Send. Email addresses are never guessed: they come from the job posting or from you.
 - **It never gets around protections.** It does not solve CAPTCHAs, sign in for you, or read LinkedIn, Naukri, Indeed or Glassdoor.
 - **Your data stays on your computer.** By default the app only answers to the computer it runs on, and refuses requests from other websites.
 

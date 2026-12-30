@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { getJob, rematchJob, setJobHidden, saveJobApplication } from '../services/api.js';
+import { getJob, rematchJob, setJobHidden, saveJobApplication, chooseOutreachJob } from '../services/api.js';
 import { navigate } from '../hooks/useHashRoute.js';
 import { useAction } from '../hooks/useAction.js';
 import { button, Section } from '../components/form.jsx';
@@ -57,6 +57,7 @@ export default function JobDetailsPage({ id }) {
 
   const prepare = () => run('prepare', async () => navigate(`/applications/${app?._id ?? (await saveJobApplication(job._id)).application._id}`));
   const save = () => run('save', async () => { const { application } = await saveJobApplication(job._id); setJob({ ...job, application }); });
+  const reachOut = () => run('people', async () => { await chooseOutreachJob(job._id); navigate('/outreach'); });
   const rescore = () => run('score', async () => setJob({ ...(await rematchJob(job._id)), application: app }));
   const hide = () => run('hide', async () => { const j = await setJobHidden(job._id, job.status !== 'hidden'); setJob({ ...job, status: j.status }); });
 
@@ -75,6 +76,7 @@ export default function JobDetailsPage({ id }) {
         <div className="flex w-full flex-wrap gap-2 md:w-auto">
           <Button busy={busy === 'prepare'} busyLabel="Opening…" disabled={!!busy} onClick={prepare}>{app ? 'Open application' : 'Prepare application'}</Button>
           {!app && <Button kind="secondary" busy={busy === 'save'} busyLabel="Saving…" disabled={!!busy} onClick={save}>Save for later</Button>}
+          <Button kind="secondary" busy={busy === 'people'} busyLabel="Opening…" disabled={!!busy} onClick={reachOut}>Write to people there</Button>
           {link && <a className={button.secondary} href={link} {...external}>Original posting<Icon name="out" size={15} /></a>}
         </div>
       </div>

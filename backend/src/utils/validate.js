@@ -18,9 +18,10 @@ const FORMATS = {
   },
   email: (s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s),
   slug: (s) => /^[a-z0-9][a-z0-9._-]*$/i.test(s),
+  day: (s) => /^\d{4}-\d{2}-\d{2}$/.test(s) && new Date(`${s}T00:00:00Z`).toJSON()?.slice(0, 10) === s,
   objectId: (s) => /^[a-f0-9]{24}$/i.test(s),
 };
-const FORMAT_TEXT = { url: 'a full http(s) link', email: 'an email address', slug: 'a board name like "stripe"', objectId: 'an id' };
+const FORMAT_TEXT = { url: 'a full http(s) link', email: 'an email address', slug: 'a board name like "stripe"', day: 'a day like 2026-12-30', objectId: 'an id' };
 
 // "totalExperienceYears" → "total experience years", so messages read as plain English.
 const words = (key) => key.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase();

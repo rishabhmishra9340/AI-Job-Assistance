@@ -16,6 +16,12 @@ async function request(path, options = {}) {
   return body?.data ?? null;
 }
 
+/** Today on your own calendar, e.g. "2026-12-30". */
+export function localDay() {
+  const d = new Date();
+  return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((n) => String(n).padStart(2, '0')).join('-');
+}
+
 // The public demo: a private copy of sample data for each visitor
 export const getDemo = () => request('/demo');
 export const startDemo = () => request('/demo', { method: 'POST' });
@@ -52,7 +58,7 @@ export const getWritingDefaults = () => request('/profile/writing/defaults');
 export const getSearchSuggestions = () => request('/profile/search-suggestions');
 
 // Dashboard + jobs
-export const getStats = () => request('/dashboard/stats');
+export const getStats = () => request(`/dashboard/stats?day=${localDay()}`);
 export const listJobs = (filters = {}) => {
   const q = new URLSearchParams(Object.entries(filters).filter(([, v]) => v !== '' && v !== undefined && v !== null));
   return request(`/jobs?${q}`);
@@ -114,3 +120,14 @@ export const skipQueueItem = (id) => request(`/queue/${id}/skip`, { method: 'POS
 export const requeueItem = (id) => request(`/queue/${id}/requeue`, { method: 'POST' });
 export const removeQueueItem = (id) => request(`/queue/${id}`, { method: 'DELETE' });
 export const clearFinishedQueue = () => request('/queue/finished', { method: 'DELETE' });
+
+// Outreach: people to write to about a job, and when to follow up
+export const getOutreach = () => request(`/outreach?day=${localDay()}`);
+export const saveOutreachSettings = (settings) => request('/outreach/settings', json('PUT', settings));
+export const chooseOutreachJob = (jobId) => request(`/outreach/jobs/${jobId}`, json('POST', { day: localDay() }));
+export const skipOutreachJob = (jobId) => request(`/outreach/jobs/${jobId}`, { method: 'DELETE' });
+export const addContact = (jobId, person) => request(`/outreach/jobs/${jobId}/contacts`, json('POST', person));
+export const updateContact = (id, patch) => request(`/outreach/contacts/${id}`, json('PATCH', patch));
+export const markContactSent = (id, sent) => request(`/outreach/contacts/${id}/sent`, json('POST', { day: localDay(), ...sent }));
+export const undoContactSent = (id) => request(`/outreach/contacts/${id}/undo`, { method: 'POST' });
+export const removeContact = (id) => request(`/outreach/contacts/${id}`, { method: 'DELETE' });

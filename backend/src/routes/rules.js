@@ -2,6 +2,7 @@
 // Limits are generous: they stop junk and oversized input, not normal use.
 import { t } from '../utils/validate.js';
 import { APPLICATION_STATUSES } from '../models/Application.js';
+import { CONTACT_KINDS, CONTACT_STATUSES } from '../models/Contact.js';
 
 const text = (max = 200) => t.str({ optional: true, nullable: true, max });
 const textList = (max = 200, items = 100) => t.list(t.str({ max }), { optional: true, max: items });
@@ -140,3 +141,25 @@ export const queueAdd = { jobIds: t.list(id, { min: 1, max: 50 }) };
 export const queueAddBest = { minScore: t.num({ optional: true, min: 0, max: 100 }), limit: t.num({ optional: true, min: 1, max: 50 }) };
 export const queueAnswer = { question: t.str({ min: 3, max: 500 }), answer: t.str({ min: 1, max: 5000 }) };
 export const queueApprove = { confirm: t.bool({ optional: true }), itemIds: t.list(id, { optional: true, max: 100 }) };
+
+// ---------------------------------------------------------------- outreach
+
+const day = t.str({ format: 'day', max: 10 });
+export const statsQuery = { day };
+export const outreachDay = { day };
+const message = t.str({ min: 1, max: 3000 });
+const person = {
+  name: text(100),
+  role: text(150),
+  kind: t.str({ optional: true, enum: CONTACT_KINDS }),
+  email: t.str({ optional: true, nullable: true, format: 'email', max: 200 }),
+  link: t.str({ optional: true, nullable: true, format: 'url', max: 500 }),
+};
+export const contactAdd = person;
+export const contactUpdate = {
+  ...person,
+  status: t.str({ optional: true, enum: CONTACT_STATUSES }),
+  draft: t.obj({ subject: text(300), message: t.str({ max: 3000 }) }, { optional: true, nullable: true }),
+};
+export const contactSent = { day, step: t.num({ integer: true, min: 0, max: 10 }), subject: text(300), message };
+export const outreachSettings = { followUpDays: t.list(t.num({ integer: true, min: 1, max: 60 }), { max: 3 }), skipWeekends: t.bool() };

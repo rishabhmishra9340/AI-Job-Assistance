@@ -7,6 +7,7 @@ const NAV = [
   ['/', 'Home', 'home', 'What to do next'],
   ['/find', 'Jobs', 'search', 'Find jobs that fit you'],
   ['/queue', 'Apply list', 'send', 'Send several in one go'],
+  ['/outreach', 'Outreach', 'chat', 'Write to people there'],
   ['/applications', 'Applications', 'list', 'Track saved and sent'],
   ['/profile', 'My profile', 'user', 'Your resume and skills'],
   ['/settings', 'Settings', 'gear', 'What job you want'],
@@ -101,7 +102,11 @@ export default function AppLayout({ path, children, demo, onLeft }) {
           <header className="flex items-center justify-between border-b border-line px-4 py-2 lg:hidden">
             <Brand />
             {demo?.owner && <SignOut onLeft={onLeft} className="ml-auto" />}
-            <a href="#/settings" aria-label="Settings" aria-current={path.startsWith('/settings') ? 'page' : undefined} className="grid size-11 place-items-center rounded-lg text-soft hover:bg-ink/5"><Icon name="gear" size={20} /></a>
+            <div className="flex">
+              {NAV.slice(5).map(([href, label, icon]) => (
+                <a key={href} href={`#${href}`} aria-label={label} aria-current={isActive(href, path) ? 'page' : undefined} className={`grid size-11 place-items-center rounded-lg hover:bg-ink/5 ${isActive(href, path) ? 'text-pine' : 'text-soft'}`}><Icon name={icon} size={20} /></a>
+              ))}
+            </div>
           </header>
           <main ref={main} id="main" tabIndex={-1} className="flex-1 px-4 pb-28 pt-6 outline-none lg:px-8 lg:pb-12 lg:pt-8">{children}</main>
         </div>

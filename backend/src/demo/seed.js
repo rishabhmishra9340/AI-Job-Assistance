@@ -3,10 +3,12 @@ import Job from '../models/Job.js';
 import Application from '../models/Application.js';
 import QueueItem from '../models/QueueItem.js';
 import TailoredResume from '../models/TailoredResume.js';
+import Contact from '../models/Contact.js';
 import SourceRun from '../models/SourceRun.js';
 import { saveJob } from '../services/job-discovery.service.js';
 import { matchJob } from '../services/job-matching.service.js';
 import { ensureApplication, generatePackage, updateTracking } from '../services/application.service.js';
+import { addContact, addDays, markSent } from '../services/outreach.service.js';
 import { startJobs } from './sample-jobs.js';
 import { samplePerson } from './sample-person.js';
 
@@ -34,8 +36,11 @@ export async function seedVisitor() {
     track('Copper & Co', { write: true, status: 'Applied', appliedAt: daysAgo(3) }),
     track('Sunbeam Learning', { status: 'Rejected', appliedAt: daysAgo(10), notes: 'They wanted someone in Mumbai.' }),
   ]);
+  // Someone who was written to yesterday, so the outreach page shows what waiting looks like.
+  const contact = await addContact(at('Copper & Co'), { name: 'Asha Example', role: 'Talent Partner', kind: 'recruiter', email: 'asha@example.com' });
+  await markSent(contact._id, { day: addDays(new Date().toISOString().slice(0, 10), -1), step: 0, subject: 'Full Stack JavaScript Developer role at Copper & Co', message: 'Hi Asha, is the role still open?' });
 }
 
 /** Everything belonging to the current visitor. */
 export const removeVisitorData = () =>
-  Promise.all([Profile, Job, Application, QueueItem, TailoredResume, SourceRun].map((Model) => Model.deleteMany({})));
+  Promise.all([Profile, Job, Application, QueueItem, TailoredResume, SourceRun, Contact].map((Model) => Model.deleteMany({})));

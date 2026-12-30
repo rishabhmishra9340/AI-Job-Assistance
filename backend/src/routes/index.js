@@ -10,7 +10,8 @@ import * as dashboard from '../controllers/dashboard.controller.js';
 import * as settings from '../controllers/settings.controller.js';
 import * as browser from '../controllers/browser.controller.js';
 import * as queue from '../controllers/queue.controller.js';
-import { body, query, objectIdParam } from '../utils/validate.js';
+import * as outreach from '../controllers/outreach.controller.js';
+import { body, check, query, objectIdParam } from '../utils/validate.js';
 import * as rules from './rules.js';
 
 const uploads = multer({
@@ -22,6 +23,11 @@ const uploads = multer({
 
 // Reading a file ends in the network's own callback, which has lost whose request it is (see demo/tenant.js).
 const upload = (req, res, next) => uploads.single('resume')(req, res, AsyncResource.bind(next));
+
+// The page says which day it is for the user: the server may be in another time zone.
+const requiredQuery = (props) => (req, _res, next) => {
+  try { check({ type: 'object', props }, req.query); next(); } catch (err) { next(err); }
+};
 
 const r = Router();
 
@@ -39,7 +45,7 @@ r.get('/profile/writing/defaults', h(profile.writingDefaults));
 r.get('/profile/search-suggestions', h(profile.searchSuggestions));
 
 // Dashboard (Module 4)
-r.get('/dashboard/stats', h(dashboard.stats));
+r.get('/dashboard/stats', query(rules.statsQuery), h(dashboard.stats));
 
 // Jobs: discovery (Module 2) + matching (Module 3)
 r.get('/jobs', query(rules.jobsQuery), h(jobs.listJobs));
@@ -86,6 +92,17 @@ r.post('/queue/:id/done', body(rules.confirmed), h(queue.done));
 r.post('/queue/:id/skip', h(queue.skip));
 r.post('/queue/:id/requeue', h(queue.requeue));
 r.delete('/queue/:id', h(queue.remove));
+
+// Outreach: people to write to about a job, and when to follow up (the user sends every message)
+r.get('/outreach', requiredQuery(rules.outreachDay), h(outreach.overview));
+r.put('/outreach/settings', body(rules.outreachSettings), h(outreach.saveSettings));
+r.post('/outreach/jobs/:jobId', body(rules.outreachDay), h(outreach.chooseJob));
+r.delete('/outreach/jobs/:jobId', h(outreach.skipJob));
+r.post('/outreach/jobs/:jobId/contacts', body(rules.contactAdd), h(outreach.addContact));
+r.patch('/outreach/contacts/:id', body(rules.contactUpdate), h(outreach.updateContact));
+r.post('/outreach/contacts/:id/sent', body(rules.contactSent), h(outreach.markSent));
+r.post('/outreach/contacts/:id/undo', h(outreach.undoSent));
+r.delete('/outreach/contacts/:id', h(outreach.removeContact));
 
 // Manual job-site searches (links only) + the shared assistant browser
 r.get('/search-links', h(browser.searchLinks));

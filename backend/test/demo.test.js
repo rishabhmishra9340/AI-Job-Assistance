@@ -75,7 +75,9 @@ test('two visitors never see or change each other’s data', async () => {
   await a('POST', `/applications/${appId}/tailored-file`);
   await a('POST', '/queue', { jobIds: [jobId] });
   const itemId = (await a('GET', '/queue')).data.items[0]._id;
-  const snapshot = async () => JSON.stringify([await a('GET', '/jobs'), await a('GET', `/applications/${appId}`), await a('GET', '/queue')].map((r) => r.data));
+  const { data: person } = await a('POST', `/outreach/jobs/${jobId}/contacts`, { name: 'Private Person' });
+  const snapshot = async () => JSON.stringify([await a('GET', '/jobs'), await a('GET', `/applications/${appId}`), await a('GET', '/queue'), await a('GET', '/outreach?day=2026-12-30')].map((r) => r.data));
+  await a('GET', '/outreach?day=2026-12-30'); // chooses the jobs of the day, so do it before comparing
   const before = await snapshot();
 
   assert.equal((await b('GET', '/profile')).data.fullName, 'Riya Demo');
@@ -94,6 +96,9 @@ test('two visitors never see or change each other’s data', async () => {
     ['POST', `/applications/${appId}/approve`, { confirm: true }], ['POST', `/applications/${appId}/applied`, { confirm: true }],
     ['GET', `/queue/${itemId}`], ['POST', `/queue/${itemId}/done`, { confirm: true }], ['POST', `/queue/${itemId}/skip`],
     ['POST', `/queue/${itemId}/requeue`], ['DELETE', `/queue/${itemId}`],
+    ['POST', `/outreach/jobs/${jobId}`, { day: '2026-12-30' }], ['DELETE', `/outreach/jobs/${jobId}`], ['POST', `/outreach/jobs/${jobId}/contacts`, { name: text }],
+    ['PATCH', `/outreach/contacts/${person._id}`, { name: text }], ['POST', `/outreach/contacts/${person._id}/sent`, { day: '2026-12-30', step: 0, message: text }],
+    ['POST', `/outreach/contacts/${person._id}/undo`], ['DELETE', `/outreach/contacts/${person._id}`],
   ];
   for (const [method, path, body] of attempts) assert.equal((await b(method, path, body)).status, 404, `${method} ${path}`);
   // Actions on "everything" only reach the visitor's own things.
@@ -105,7 +110,7 @@ test('two visitors never see or change each other’s data', async () => {
 
 test('the database refuses to answer when no visitor is attached', async () => {
   await visitor();
-  for (const name of ['Profile', 'Job', 'Application', 'QueueItem', 'TailoredResume', 'SourceRun']) {
+  for (const name of ['Profile', 'Job', 'Application', 'QueueItem', 'TailoredResume', 'SourceRun', 'Contact']) {
     const Model = mongoose.model(name);
     const uses = [
       () => Model.find(), () => Model.findOne(), () => Model.countDocuments(), () => Model.distinct('_id'), () => Model.exists({}),
@@ -195,7 +200,7 @@ test('all data has an automatic delete date', async () => {
   const { data: { applications } } = await call('GET', '/applications?status=Saved');
   await call('POST', `/applications/${applications[0]._id}/tailored-file`); // made with an upsert
   await call('POST', '/queue', { jobIds: [(await call('GET', '/jobs')).data.jobs[0]._id] });
-  for (const name of ['jobs', 'applications', 'profiles', 'queueitems', 'tailoredresumes', 'demovisitors']) {
+  for (const name of ['jobs', 'applications', 'profiles', 'queueitems', 'tailoredresumes', 'contacts', 'demovisitors']) {
     const collection = mongoose.connection.db.collection(name);
     assert.ok(await collection.countDocuments() > 0, name);
     assert.equal(await collection.countDocuments({ expiresAt: { $not: { $type: 'date' } } }), 0, name);

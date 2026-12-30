@@ -71,6 +71,8 @@ const jobSchema = new Schema(
 
     applyUrl: String, // direct application form, when the source exposes one
     status: { type: String, enum: ['new', 'hidden'], default: 'new' }, // saving a job creates an Application
+    outreachDay: String, // the day this job was on the outreach list, e.g. "2026-12-30"
+    outreachSkipped: Boolean, // "not this one": never suggested for outreach again
     analysis: analysisSchema,
     match: matchSchema,
   },

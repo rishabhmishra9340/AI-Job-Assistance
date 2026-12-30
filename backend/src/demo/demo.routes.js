@@ -45,6 +45,11 @@ const ALLOWED = [
   ['POST', '/queue/(best|answer|tailor|approve|next)'],
   ['POST', `/queue/${ID}/(done|skip|requeue)`],
   ['DELETE', `/queue/(finished|${ID})`],
+  ['PUT', '/outreach/settings'],
+  ['POST', `/outreach/jobs/${ID}(/contacts)?`],
+  ['DELETE', `/outreach/(jobs|contacts)/${ID}`],
+  ['PATCH', `/outreach/contacts/${ID}`],
+  ['POST', `/outreach/contacts/${ID}/(sent|undo)`],
 ].map(([method, path]) => [method, new RegExp(`^${path}$`, 'i')]);
 
 export const isAllowed = (method, path) =>

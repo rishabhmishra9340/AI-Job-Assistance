@@ -10,6 +10,7 @@ function nextStep(stats, apps) {
   const draft = apps.find((a) => a.status === 'Saved');
   if (!stats.totalJobs) return ['Find your first jobs', 'Look through company career pages and job boards for jobs that fit your profile.', 'Find jobs', '/find'];
   if (stats.unmatched) return [`Score ${plural(stats.unmatched, 'new job')}`, 'See how well they fit before you read them.', 'Go to jobs', '/find'];
+  if (stats.followUpsDue) return [`Follow up with ${plural(stats.followUpsDue, 'person', 'people')}`, 'They have not replied yet. The next message is ready for you to check and send.', 'Open outreach', '/outreach'];
   if (ready) return [`Send your application to ${ready.company || 'the employer'}`, `${ready.jobTitle}: everything is approved. Open the form and send it.`, 'Open it', `/applications/${ready._id}`];
   if (draft) return [`Finish your application to ${draft.company || 'the employer'}`, `${draft.jobTitle}: check the letter and answers, then approve them.`, 'Continue', `/applications/${draft._id}`];
   return ['Pick a job to apply to', 'Your best matches are at the top of the list.', 'See matches', '/find'];

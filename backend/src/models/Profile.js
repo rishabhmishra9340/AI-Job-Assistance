@@ -80,6 +80,7 @@ const profileSchema = new Schema(
     keyResponsibilities: [String],
     preferences: { type: preferencesSchema, default: () => ({}) },
     writing: { type: writingSchema, default: () => ({}) },
+    outreach: { followUpDays: { type: [Number], default: undefined }, skipWeekends: Boolean }, // empty = the defaults in outreach.service.js
     resume: {
       fileName: String,
       mimeType: String,

@@ -8,7 +8,7 @@ import mongoose from 'mongoose';
 
 const LOCAL = process.env.LOCAL_MONGODB_URI || 'mongodb://127.0.0.1:27017/ai-job-assistant';
 const ENV_FILE = process.env.ENV_FILE || fileURLToPath(new URL('../.env', import.meta.url));
-const COLLECTIONS = ['jobs', 'applications', 'queueitems', 'tailoredresumes', 'sourceruns', 'profiles']; // the profile last: it marks a finished copy
+const COLLECTIONS = ['jobs', 'applications', 'queueitems', 'tailoredresumes', 'sourceruns', 'contacts', 'profiles']; // the profile last: it marks a finished copy
 const stop = (message) => { console.error(`\n${message}`); process.exit(1); };
 
 /** Asks without showing what is typed or pasted. */

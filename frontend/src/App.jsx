@@ -14,8 +14,9 @@ import ApplicationsPage from './pages/ApplicationsPage.jsx';
 import ApplicationPage from './pages/ApplicationPage.jsx';
 import SettingsPage from './pages/SettingsPage.jsx';
 import QueuePage from './pages/QueuePage.jsx';
+import OutreachPage from './pages/OutreachPage.jsx';
 
-const TITLES = { find: 'Jobs', jobs: 'Job', queue: 'Apply list', applications: 'Applications', profile: 'My profile', settings: 'Settings' };
+const TITLES = { find: 'Jobs', jobs: 'Job', queue: 'Apply list', outreach: 'Outreach', applications: 'Applications', profile: 'My profile', settings: 'Settings' };
 
 function Page({ parts, profile, onProfile }) {
   const [name, id] = parts;
@@ -24,6 +25,7 @@ function Page({ parts, profile, onProfile }) {
   if (name === 'jobs' && id) return <JobDetailsPage key={id} id={id} />;
   if (name === 'applications') return id ? <ApplicationPage key={id} id={id} /> : <ApplicationsPage />;
   if (name === 'queue') return <QueuePage />;
+  if (name === 'outreach') return <OutreachPage />;
   if (name === 'profile') return <ProfilePage profile={profile} onProfile={onProfile} />;
   if (name === 'settings') return <SettingsPage profile={profile} onProfile={onProfile} />;
   return <PageHeader title="There is no page here" actions={<a href="#/" className={button.primary}>Go to Home</a>}>The link may be old or mistyped.</PageHeader>;

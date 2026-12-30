@@ -622,7 +622,7 @@ Best regards,
 export const PLACEHOLDERS = ['name', 'email', 'phone', 'location', 'jobTitle', 'company', 'currentTitle', 'years', 'matchingSkills', 'recentRole', 'recentCompany', 'topProject'];
 
 /** The facts a template may use, for one job. Every value comes from the profile or the job. */
-function templateValues({ job, analysis, profile }) {
+export function templateValues({ job, analysis, profile }) {
   const have = candidateSkills(profile);
   const jobSkills = new Set([...(analysis?.requiredSkills ?? []), ...(analysis?.preferredSkills ?? []), ...skillsIn(job.description)].map(canon));
   const matching = [...jobSkills].filter((k) => have.has(k)).map(pretty);
